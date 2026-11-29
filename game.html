@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Basic C</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: trang chủ gồm thống kê, bộ lọc, hai nhóm thẻ game; mỗi game có thanh điểm, câu hỏi, khung phản hồi. */
+:root{
+  --bg:#f2f5f7; --surface:#ffffff; --ink:#14222c; --muted:#586a77; --line:#d6e0e6;
+  --accent:#0b6b63; --accent-ink:#ffffff; --accent-soft:#dff1ee;
+  --b:#4150c8; --b-soft:#e6e9fb;
+  --good:#1a7a3c; --good-soft:#dcf3e3; --bad:#b3261e; --bad-soft:#fbe4e2;
+  --new:#fbe3a4; --new-ink:#4a3600;
+  --warn:#8a4b00; --warn-soft:#fdf0dc;
+  --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e161c; --surface:#16212a; --ink:#e6eef2; --muted:#9aabb7; --line:#2a3945;
+    --accent:#4cc2b4; --accent-ink:#04201c; --accent-soft:#143b38;
+    --b:#9ca8ff; --b-soft:#232b57;
+    --good:#6fd08c; --good-soft:#15341f; --bad:#ff8a80; --bad-soft:#3d1a18;
+    --new:#5a4510; --new-ink:#ffe9b0;
+    --warn:#f0b36a; --warn-soft:#3a2a10;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e161c; --surface:#16212a; --ink:#e6eef2; --muted:#9aabb7; --line:#2a3945;
+  --accent:#4cc2b4; --accent-ink:#04201c; --accent-soft:#143b38;
+  --b:#9ca8ff; --b-soft:#232b57;
+  --good:#6fd08c; --good-soft:#15341f; --bad:#ff8a80; --bad-soft:#3d1a18;
+  --new:#5a4510; --new-ink:#ffe9b0;
+  --warn:#f0b36a; --warn-soft:#3a2a10;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 4px;font-weight:700;text-wrap:balance}
+h2{font-size:1.05rem;margin:0 0 8px;font-weight:700}
+.sub{margin:0;color:var(--muted);font-size:.95rem}
+header{padding-top:24px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.row>*{min-width:0}
+label.lbl{font-size:.8rem;color:var(--muted);letter-spacing:.03em;text-transform:uppercase;font-weight:600;display:block;margin-bottom:4px}
+select,button,input[type=text]{font-family:inherit;font-size:.95rem;color:var(--ink)}
+select,input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.field{flex:1 1 220px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{font-size:.88rem;border-radius:8px;padding:8px 10px;background:var(--accent-soft)}
+.status.warn{background:var(--warn-soft);border:1px solid var(--warn)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:.92rem;margin-top:12px}
+.stats b{color:var(--ink)}
+.checks label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.95rem}
+.checks input{width:18px;height:18px;accent-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.gcard{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px;cursor:pointer;display:grid;gap:4px;align-content:start}
+.gcard:hover{border-color:var(--accent)}
+.gcard strong{font-size:1rem}
+.gcard span{color:var(--muted);font-size:.88rem}
+.gcard em{font-style:normal;font-size:.8rem;color:var(--accent);font-weight:600}
+.sect{margin-top:20px}
+.sect h2{color:var(--muted);font-size:.8rem;letter-spacing:.04em;text-transform:uppercase}
+a.link{color:var(--accent);font-weight:600}
+
+.hud{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between}
+.hud .m{font-size:.92rem;color:var(--muted)}
+.hud .m b{color:var(--ink);font-variant-numeric:tabular-nums}
+.lives{letter-spacing:2px;color:var(--bad);font-size:1rem}
+.prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.q{margin-top:16px}
+.qtitle{font-size:.82rem;color:var(--muted);letter-spacing:.03em;text-transform:uppercase;font-weight:600;margin-bottom:6px}
+.big{font-size:1.5rem;font-weight:700;line-height:1.3;text-wrap:balance}
+.sent{font-size:1.25rem;line-height:1.5}
+.blank{display:inline-block;min-width:3.5em;border-bottom:2px solid var(--accent);text-align:center;color:var(--accent);font-weight:700}
+.vi{color:var(--muted);margin-top:4px}
+.ipa{color:var(--muted);font-size:1rem}
+.opts{display:grid;gap:8px;margin-top:14px}
+.opt{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px;cursor:pointer;font-weight:500;font-size:1rem}
+.opt:hover:not([disabled]){border-color:var(--accent)}
+.opt.ok{border-color:var(--good);background:var(--good-soft)}
+.opt.bad{border-color:var(--bad);background:var(--bad-soft)}
+.opt[disabled]{cursor:default}
+.fb{margin-top:14px;border-radius:10px;padding:12px 14px;border:1px solid var(--line);background:var(--surface)}
+.fb.ok{border-color:var(--good);background:var(--good-soft)}
+.fb.bad{border-color:var(--bad);background:var(--bad-soft)}
+.fb h3{margin:0 0 4px;font-size:1rem}
+.fb p{margin:2px 0}
+.fb .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.flip{min-height:200px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:20px;display:grid;place-items:center;text-align:center;cursor:pointer;width:100%}
+.flip .back{display:grid;gap:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.mcol{display:grid;gap:8px;align-content:start}
+.mbtn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;font-weight:500;min-height:48px;font-size:.95rem}
+.mbtn.sel{border-color:var(--accent);background:var(--accent-soft)}
+.mbtn.done{border-color:var(--good);background:var(--good-soft);cursor:default;opacity:.8}
+.mbtn.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.pool,.ans{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;padding:8px;border-radius:10px}
+.ans{border:1px dashed var(--accent);margin-top:12px;background:var(--surface)}
+.tok{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:1rem}
+.tok:hover{border-color:var(--accent)}
+.ans .tok{background:var(--accent-soft);border-color:var(--accent)}
+.sum{text-align:center;padding:8px 0}
+.sum .score{font-size:2.4rem;font-weight:700;color:var(--accent);line-height:1.1}
+.sum .badge{display:inline-block;font-size:.85rem;font-weight:600;color:var(--new-ink);background:var(--new);border-radius:6px;padding:2px 8px;margin-top:6px}
+.wlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;text-align:left}
+.wlist li{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px}
+.shake{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:600}
+svg.i{width:14px;height:14px;fill:currentColor;flex:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:480px){.big{font-size:1.3rem}.sent{font-size:1.1rem}}
+</style>
+
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/*DATA*/
+var VOCAB=[{"w": "housework", "ipa": "/ˈhaʊswɜːk/", "t": "n", "vi": "việc nhà", "ex": "I do the housework on weekends.", "exvi": "Tôi làm việc nhà vào cuối tuần.", "g": "Từ đơn"}, {"w": "chore", "ipa": "/tʃɔː/", "t": "n", "vi": "việc vặt trong nhà", "ex": "Washing the dishes is my daily chore.", "exvi": "Rửa bát là việc vặt hằng ngày của tôi.", "g": "Từ đơn"}, {"w": "dishwasher", "ipa": "/ˈdɪʃwɒʃə/", "t": "n", "vi": "máy rửa bát", "ex": "We bought a new dishwasher.", "exvi": "Chúng tôi mới mua máy rửa bát.", "g": "Từ đơn"}, {"w": "dustbin", "ipa": "/ˈdʌstbɪn/", "t": "n", "vi": "thùng rác (Anh-Anh)", "ex": "The dustbin is full.", "exvi": "Thùng rác đầy rồi.", "g": "Từ đơn"}, {"w": "stove", "ipa": "/stəʊv/", "t": "n", "vi": "bếp nấu", "ex": "Please clean the stove after cooking.", "exvi": "Vui lòng lau bếp sau khi nấu.", "g": "Từ đơn"}, {"w": "sink", "ipa": "/sɪŋk/", "t": "n", "vi": "bồn rửa", "ex": "There are dishes in the sink.", "exvi": "Có bát đĩa trong bồn rửa.", "g": "Từ đơn"}, {"w": "linen basket", "ipa": "/ˈlɪnɪn ˈbɑːskɪt/", "t": "n", "vi": "giỏ đựng đồ giặt", "ex": "Put the towels in the linen basket.", "exvi": "Bỏ khăn tắm vào giỏ đồ giặt.", "g": "Từ đơn"}, {"w": "rug", "ipa": "/rʌɡ/", "t": "n", "vi": "tấm thảm nhỏ", "ex": "The rug is dusty.", "exvi": "Tấm thảm đầy bụi.", "g": "Từ đơn"}, {"w": "dryer", "ipa": "/ˈdraɪə/", "t": "n", "vi": "máy sấy quần áo", "ex": "The clothes are in the dryer.", "exvi": "Quần áo đang ở trong máy sấy.", "g": "Từ đơn"}, {"w": "lawn", "ipa": "/lɔːn/", "t": "n", "vi": "bãi cỏ", "ex": "The lawn is too long.", "exvi": "Bãi cỏ mọc dài quá.", "g": "Từ đơn"}, {"w": "compost", "ipa": "/ˈkɒmpɒst/", "t": "n", "vi": "phân hữu cơ (ủ)", "ex": "We use compost for the garden.", "exvi": "Chúng tôi dùng phân hữu cơ cho khu vườn.", "g": "Từ đơn"}, {"w": "stain", "ipa": "/steɪn/", "t": "n", "vi": "vết bẩn", "ex": "There is a stain on my shirt.", "exvi": "Có một vết bẩn trên áo tôi.", "g": "Từ đơn"}, {"w": "clear the table", "ipa": "/klɪə ðə ˈteɪbl/", "t": "cụm động từ", "vi": "dọn bàn ăn", "ex": "Can you clear the table, please?", "exvi": "Bạn dọn bàn ăn giúp tôi nhé?", "g": "Bếp (Kitchen)"}, {"w": "load dishes into the dishwasher", "ipa": "/ləʊd ˈdɪʃɪz ˈɪntuː ðə ˈdɪʃwɒʃə/", "t": "cụm động từ", "vi": "xếp bát đĩa vào máy rửa bát", "ex": "He loads the dishes into the dishwasher.", "exvi": "Anh ấy xếp bát đĩa vào máy rửa bát.", "g": "Bếp (Kitchen)"}, {"w": "start the dishwasher", "ipa": "/stɑːt ðə ˈdɪʃwɒʃə/", "t": "cụm động từ", "vi": "bật máy rửa bát", "ex": "Start the dishwasher before bed.", "exvi": "Bật máy rửa bát trước khi đi ngủ.", "g": "Bếp (Kitchen)"}, {"w": "wipe the table", "ipa": "/waɪp ðə ˈteɪbl/", "t": "cụm động từ", "vi": "lau bàn", "ex": "Wipe the table with a clean cloth.", "exvi": "Lau bàn bằng khăn sạch.", "g": "Bếp (Kitchen)"}, {"w": "clean the stove", "ipa": "/kliːn ðə stəʊv/", "t": "cụm động từ", "vi": "lau, vệ sinh bếp", "ex": "She cleans the stove every day.", "exvi": "Cô ấy lau bếp mỗi ngày.", "g": "Bếp (Kitchen)"}, {"w": "clean the sink", "ipa": "/kliːn ðə sɪŋk/", "t": "cụm động từ", "vi": "vệ sinh bồn rửa", "ex": "I need to clean the sink.", "exvi": "Tôi cần vệ sinh bồn rửa.", "g": "Bếp (Kitchen)"}, {"w": "sweep the floor", "ipa": "/swiːp ðə flɔː/", "t": "cụm động từ", "vi": "quét sàn", "ex": "Sweep the floor before you mop it.", "exvi": "Quét sàn trước khi lau nhà.", "g": "Bếp (Kitchen)"}, {"w": "empty the dustbin", "ipa": "/ˈempti ðə ˈdʌstbɪn/", "t": "cụm động từ", "vi": "đổ thùng rác", "ex": "Please empty the dustbin.", "exvi": "Vui lòng đổ thùng rác.", "g": "Bếp (Kitchen)"}, {"w": "empty the dishwasher", "ipa": "/ˈempti ðə ˈdɪʃwɒʃə/", "t": "cụm động từ", "vi": "lấy bát đĩa ra khỏi máy rửa bát", "ex": "I empty the dishwasher every morning.", "exvi": "Sáng nào tôi cũng lấy bát đĩa ra khỏi máy rửa bát.", "g": "Bếp (Kitchen)"}, {"w": "wash the dishes", "ipa": "/wɒʃ ðə ˈdɪʃɪz/", "t": "cụm động từ", "vi": "rửa bát", "ex": "I wash the dishes after dinner.", "exvi": "Tôi rửa bát sau bữa tối.", "g": "Bếp (Kitchen)"}, {"w": "tidy up the room", "ipa": "/ˈtaɪdi ʌp ðə ruːm/", "t": "cụm động từ", "vi": "dọn dẹp phòng", "ex": "Tidy up your room before guests arrive.", "exvi": "Dọn phòng trước khi khách đến.", "g": "Phòng ngủ (Bedroom)"}, {"w": "put away clean clothes", "ipa": "/pʊt əˈweɪ kliːn kləʊðz/", "t": "cụm động từ", "vi": "cất quần áo sạch", "ex": "Put away the clean clothes in the wardrobe.", "exvi": "Cất quần áo sạch vào tủ.", "g": "Phòng ngủ (Bedroom)"}, {"w": "put dirty clothes in the linen basket", "ipa": "/pʊt ˈdɜːti kləʊðz ɪn ðə ˈlɪnɪn ˈbɑːskɪt/", "t": "cụm động từ", "vi": "bỏ quần áo bẩn vào giỏ đồ giặt", "ex": "Put dirty clothes in the linen basket.", "exvi": "Bỏ quần áo bẩn vào giỏ đồ giặt.", "g": "Phòng ngủ (Bedroom)"}, {"w": "make the bed", "ipa": "/meɪk ðə bed/", "t": "cụm động từ", "vi": "dọn giường", "ex": "I make the bed every morning.", "exvi": "Sáng nào tôi cũng dọn giường.", "g": "Phòng ngủ (Bedroom)"}, {"w": "beat the rug", "ipa": "/biːt ðə rʌɡ/", "t": "cụm động từ", "vi": "đập bụi thảm", "ex": "He beats the rug outside.", "exvi": "Anh ấy đập bụi thảm ngoài sân.", "g": "Phòng ngủ (Bedroom)"}, {"w": "vacuum the floor", "ipa": "/ˈvækjuːm ðə flɔː/", "t": "cụm động từ", "vi": "hút bụi sàn", "ex": "I vacuum the floor twice a week.", "exvi": "Tôi hút bụi sàn hai lần một tuần.", "g": "Phòng ngủ (Bedroom)"}, {"w": "dust furniture", "ipa": "/dʌst ˈfɜːnɪtʃə/", "t": "cụm động từ", "vi": "lau bụi đồ nội thất", "ex": "She dusts the furniture on Sundays.", "exvi": "Cô ấy lau bụi đồ nội thất vào Chủ nhật.", "g": "Phòng ngủ (Bedroom)"}, {"w": "clear the dressing table", "ipa": "/klɪə ðə ˈdresɪŋ ˈteɪbl/", "t": "cụm động từ", "vi": "dọn bàn trang điểm", "ex": "Clear the dressing table first.", "exvi": "Dọn bàn trang điểm trước.", "g": "Phòng ngủ (Bedroom)"}, {"w": "wipe the dressing table", "ipa": "/waɪp ðə ˈdresɪŋ ˈteɪbl/", "t": "cụm động từ", "vi": "lau bàn trang điểm", "ex": "Wipe the dressing table with a damp cloth.", "exvi": "Lau bàn trang điểm bằng khăn ẩm.", "g": "Phòng ngủ (Bedroom)"}, {"w": "do laundry", "ipa": "/duː ˈlɔːndri/", "t": "cụm động từ", "vi": "giặt đồ", "ex": "I do laundry on Saturdays.", "exvi": "Tôi giặt đồ vào thứ Bảy.", "g": "Giặt giũ (Laundry)"}, {"w": "sort colors and whites", "ipa": "/sɔːt ˈkʌləz ænd waɪts/", "t": "cụm động từ", "vi": "phân loại đồ màu và đồ trắng", "ex": "Sort colors and whites before washing.", "exvi": "Phân loại đồ màu và đồ trắng trước khi giặt.", "g": "Giặt giũ (Laundry)"}, {"w": "put clothes in the washing machine", "ipa": "/pʊt kləʊðz ɪn ðə ˈwɒʃɪŋ məˈʃiːn/", "t": "cụm động từ", "vi": "cho quần áo vào máy giặt", "ex": "She puts clothes in the washing machine.", "exvi": "Cô ấy cho quần áo vào máy giặt.", "g": "Giặt giũ (Laundry)"}, {"w": "put clothes in the dryer", "ipa": "/pʊt kləʊðz ɪn ðə ˈdraɪə/", "t": "cụm động từ", "vi": "cho quần áo vào máy sấy", "ex": "Put the clothes in the dryer for an hour.", "exvi": "Cho quần áo vào máy sấy một tiếng.", "g": "Giặt giũ (Laundry)"}, {"w": "fold clothes", "ipa": "/fəʊld kləʊðz/", "t": "cụm động từ", "vi": "gấp quần áo", "ex": "Can you help me fold clothes?", "exvi": "Bạn giúp tôi gấp quần áo được không?", "g": "Giặt giũ (Laundry)"}, {"w": "put clothes away", "ipa": "/pʊt kləʊðz əˈweɪ/", "t": "cụm động từ", "vi": "cất quần áo đi", "ex": "Put your clothes away, please.", "exvi": "Làm ơn cất quần áo của con đi.", "g": "Giặt giũ (Laundry)"}, {"w": "remove clothing stains", "ipa": "/rɪˈmuːv ˈkləʊðɪŋ steɪnz/", "t": "cụm động từ", "vi": "tẩy vết bẩn trên quần áo", "ex": "This soap removes clothing stains.", "exvi": "Xà phòng này tẩy được vết bẩn trên quần áo.", "g": "Giặt giũ (Laundry)"}, {"w": "iron clothing", "ipa": "/ˈaɪən ˈkləʊðɪŋ/", "t": "cụm động từ", "vi": "ủi quần áo", "ex": "I iron my shirts every Sunday.", "exvi": "Tôi ủi áo sơ mi mỗi Chủ nhật.", "g": "Giặt giũ (Laundry)"}, {"w": "soak clothing items", "ipa": "/səʊk ˈkləʊðɪŋ ˈaɪtəmz/", "t": "cụm động từ", "vi": "ngâm quần áo", "ex": "Soak the clothing items overnight.", "exvi": "Ngâm quần áo qua đêm.", "g": "Giặt giũ (Laundry)"}, {"w": "water plants", "ipa": "/ˈwɔːtə plɑːnts/", "t": "cụm động từ", "vi": "tưới cây", "ex": "I water the plants every evening.", "exvi": "Chiều nào tôi cũng tưới cây.", "g": "Vườn (Garden)"}, {"w": "rake leaves", "ipa": "/reɪk liːvz/", "t": "cụm động từ", "vi": "cào lá", "ex": "We rake leaves in autumn.", "exvi": "Chúng tôi cào lá vào mùa thu.", "g": "Vườn (Garden)"}, {"w": "mow the lawn", "ipa": "/məʊ ðə lɔːn/", "t": "cụm động từ", "vi": "cắt cỏ", "ex": "He mows the lawn on Saturdays.", "exvi": "Anh ấy cắt cỏ vào thứ Bảy.", "g": "Vườn (Garden)"}, {"w": "paint the fence", "ipa": "/peɪnt ðə fens/", "t": "cụm động từ", "vi": "sơn hàng rào", "ex": "We need to paint the fence.", "exvi": "Chúng tôi cần sơn lại hàng rào.", "g": "Vườn (Garden)"}, {"w": "trim the bushes", "ipa": "/trɪm ðə ˈbʊʃɪz/", "t": "cụm động từ", "vi": "tỉa bụi cây", "ex": "He trims the bushes in spring.", "exvi": "Anh ấy tỉa bụi cây vào mùa xuân.", "g": "Vườn (Garden)"}, {"w": "remove any dead leaves", "ipa": "/rɪˈmuːv ˈeni ded liːvz/", "t": "cụm động từ", "vi": "nhặt bỏ lá chết", "ex": "Remove any dead leaves from the plants.", "exvi": "Nhặt bỏ lá chết khỏi cây.", "g": "Vườn (Garden)"}, {"w": "fertilize the soil", "ipa": "/ˈfɜːtəlaɪz ðə sɔɪl/", "t": "cụm động từ", "vi": "bón phân cho đất", "ex": "Fertilize the soil in spring.", "exvi": "Bón phân cho đất vào mùa xuân.", "g": "Vườn (Garden)"}, {"w": "make compost", "ipa": "/meɪk ˈkɒmpɒst/", "t": "cụm động từ", "vi": "ủ phân hữu cơ", "ex": "We make compost from food waste.", "exvi": "Chúng tôi ủ phân từ rác thực phẩm.", "g": "Vườn (Garden)"}, {"w": "repair something", "ipa": "/rɪˈpeə ˈsʌmθɪŋ/", "t": "cụm động từ", "vi": "sửa chữa thứ gì đó", "ex": "He can repair almost anything.", "exvi": "Anh ấy sửa được hầu như mọi thứ.", "g": "Việc khác (Other)"}, {"w": "take out the dustbin", "ipa": "/teɪk aʊt ðə ˈdʌstbɪn/", "t": "cụm động từ", "vi": "mang thùng rác ra ngoài", "ex": "Take out the dustbin tonight.", "exvi": "Tối nay mang thùng rác ra ngoài nhé.", "g": "Việc khác (Other)"}, {"w": "clean the windows", "ipa": "/kliːn ðə ˈwɪndəʊz/", "t": "cụm động từ", "vi": "lau cửa sổ", "ex": "We clean the windows once a month.", "exvi": "Chúng tôi lau cửa sổ mỗi tháng một lần.", "g": "Việc khác (Other)"}, {"w": "do the shopping", "ipa": "/duː ðə ˈʃɒpɪŋ/", "t": "cụm động từ", "vi": "đi mua sắm", "ex": "I do the shopping on Fridays.", "exvi": "Tôi đi mua sắm vào thứ Sáu.", "g": "Việc khác (Other)"}, {"w": "feed the dog", "ipa": "/fiːd ðə dɒɡ/", "t": "cụm động từ", "vi": "cho chó ăn", "ex": "Who feeds the dog in the morning?", "exvi": "Ai cho chó ăn vào buổi sáng?", "g": "Việc khác (Other)"}, {"w": "walk the dog", "ipa": "/wɔːk ðə dɒɡ/", "t": "cụm động từ", "vi": "dắt chó đi dạo", "ex": "I walk the dog after work.", "exvi": "Tôi dắt chó đi dạo sau giờ làm.", "g": "Việc khác (Other)"}, {"w": "cook dinner", "ipa": "/kʊk ˈdɪnə/", "t": "cụm động từ", "vi": "nấu bữa tối", "ex": "She cooks dinner for the family.", "exvi": "Cô ấy nấu bữa tối cho cả nhà.", "g": "Việc khác (Other)"}, {"w": "set the table", "ipa": "/set ðə ˈteɪbl/", "t": "cụm động từ", "vi": "bày bàn ăn", "ex": "Please set the table for four.", "exvi": "Làm ơn bày bàn ăn cho bốn người.", "g": "Việc khác (Other)"}, {"w": "repaint the walls", "ipa": "/riːˈpeɪnt ðə wɔːlz/", "t": "cụm động từ", "vi": "sơn lại tường", "ex": "We repainted the walls last year.", "exvi": "Năm ngoái chúng tôi sơn lại tường.", "g": "Việc khác (Other)"}, {"w": "do grocery shopping", "ipa": "/duː ˈɡrəʊsəri ˈʃɒpɪŋ/", "t": "cụm động từ", "vi": "đi chợ, mua thực phẩm", "ex": "I do grocery shopping at the weekend.", "exvi": "Tôi đi chợ vào cuối tuần.", "g": "Việc khác (Other)"}, {"w": "pay the utility bills", "ipa": "/peɪ ðə juːˈtɪləti bɪlz/", "t": "cụm động từ", "vi": "trả hóa đơn điện nước", "ex": "He pays the utility bills online.", "exvi": "Anh ấy trả hóa đơn điện nước trực tuyến.", "g": "Việc khác (Other)"}, {"w": "fix something around the house", "ipa": "/fɪks ˈsʌmθɪŋ əˈraʊnd ðə haʊs/", "t": "cụm động từ", "vi": "sửa đồ trong nhà", "ex": "My husband fixes things around the house.", "exvi": "Chồng tôi sửa đồ trong nhà.", "g": "Việc khác (Other)"}, {"w": "prepare a meal", "ipa": "/prɪˈpeə ə miːl/", "t": "cụm động từ", "vi": "chuẩn bị bữa ăn", "ex": "She prepares a meal for her family every evening.", "exvi": "Tối nào cô ấy cũng chuẩn bị bữa ăn cho gia đình.", "g": "Bếp (Kitchen)"}, {"w": "make a salad / make a sandwich", "ipa": "/meɪk ə ˈsæləd/ /meɪk ə ˈsænwɪdʒ/", "t": "cụm động từ", "vi": "làm món salad / làm bánh sandwich", "ex": "I make a sandwich for lunch.", "exvi": "Tôi làm một cái bánh sandwich cho bữa trưa.", "g": "Bếp (Kitchen)"}, {"w": "chop vegetables", "ipa": "/tʃɒp ˈvedʒtəblz/", "t": "cụm động từ", "vi": "thái rau củ", "ex": "Chop the vegetables into small pieces.", "exvi": "Thái rau củ thành miếng nhỏ.", "g": "Bếp (Kitchen)"}, {"w": "put dishes in the dishwasher", "ipa": "/pʊt ˈdɪʃɪz ɪn ðə ˈdɪʃwɒʃə/", "t": "cụm động từ", "vi": "cho bát đĩa vào máy rửa bát (cách nói thông dụng của 'load dishes into the dishwasher')", "ex": "He is putting the dirty dishes in the dishwasher.", "exvi": "Anh ấy đang cho bát đĩa bẩn vào máy rửa bát.", "g": "Bếp (Kitchen)"}, {"w": "iron clothes", "ipa": "/ˈaɪən kləʊðz/", "t": "cụm động từ", "vi": "ủi quần áo (cách nói đời thường)", "ex": "I iron my clothes on Sunday.", "exvi": "Tôi ủi quần áo vào Chủ nhật.", "g": "Giặt giũ (Laundry)"}, {"w": "soak clothes", "ipa": "/səʊk kləʊðz/", "t": "cụm động từ", "vi": "ngâm quần áo (cách nói đời thường)", "ex": "Soak the clothes in warm water.", "exvi": "Ngâm quần áo trong nước ấm.", "g": "Giặt giũ (Laundry)"}, {"w": "remove stains from clothes", "ipa": "/rɪˈmuːv steɪnz frəm kləʊðz/", "t": "cụm động từ", "vi": "tẩy vết bẩn khỏi quần áo (cách nói đời thường)", "ex": "How do you remove stains from clothes?", "exvi": "Làm sao để tẩy vết bẩn khỏi quần áo?", "g": "Giặt giũ (Laundry)"}, {"w": "clean", "ipa": "/kliːn/", "t": "v / adj", "vi": "làm sạch, lau dọn; sạch sẽ", "ex": "Clean the windows.", "exvi": "Lau cửa sổ cho sạch.", "g": "Từ đơn"}, {"w": "clear", "ipa": "/klɪə/", "t": "v", "vi": "dọn đi, dọn trống (lấy đồ vật ra)", "ex": "Clear the table.", "exvi": "Dọn đồ trên bàn đi.", "g": "Từ đơn"}, {"w": "do", "ipa": "/duː/", "t": "v", "vi": "làm (việc, hoạt động chung)", "ex": "Do the dishes.", "exvi": "Rửa bát.", "g": "Từ đơn"}, {"w": "make", "ipa": "/meɪk/", "t": "v", "vi": "làm ra, tạo ra, chuẩn bị", "ex": "Make the bed.", "exvi": "Dọn giường.", "g": "Từ đơn"}, {"w": "pick up", "ipa": "/pɪk ʌp/", "t": "cụm động từ", "vi": "nhặt lên, nhấc lên", "ex": "Pick up the toys.", "exvi": "Nhặt đồ chơi lên.", "g": "Từ đơn"}, {"w": "put away", "ipa": "/pʊt əˈweɪ/", "t": "cụm động từ", "vi": "cất đi, cất vào chỗ của nó", "ex": "Put away the clothes.", "exvi": "Cất quần áo đi.", "g": "Từ đơn"}, {"w": "tidy (up)", "ipa": "/ˈtaɪdi ʌp/", "t": "v / adj", "vi": "dọn gọn, sắp xếp ngăn nắp", "ex": "Tidy up your room.", "exvi": "Dọn gọn phòng của con.", "g": "Từ đơn"}, {"w": "take out the rubbish", "ipa": "/teɪk aʊt ðə ˈrʌbɪʃ/", "t": "cụm động từ", "vi": "đổ rác, mang rác ra ngoài", "ex": "Can you take out the rubbish, please?", "exvi": "Bạn mang rác ra ngoài giúp tôi nhé?", "g": "Việc khác (Other)"}, {"w": "rubbish", "ipa": "/ˈrʌbɪʃ/", "t": "n", "vi": "rác (Anh-Anh, dùng chung)", "ex": "There is rubbish on the floor.", "exvi": "Có rác trên sàn nhà.", "g": "Từ đơn"}, {"w": "trash", "ipa": "/træʃ/", "t": "n", "vi": "rác (Anh-Mỹ, rác khô chung)", "ex": "Put the paper in the trash.", "exvi": "Bỏ giấy vào thùng rác.", "g": "Từ đơn"}, {"w": "garbage", "ipa": "/ˈɡɑːbɪdʒ/", "t": "n", "vi": "rác (Anh-Mỹ, thường là rác thực phẩm, rác ướt)", "ex": "Throw the food scraps in the garbage.", "exvi": "Vứt đồ ăn thừa vào thùng rác.", "g": "Từ đơn"}, {"w": "chain store", "ipa": "/ˈtʃeɪn stɔː/", "t": "n", "vi": "chuỗi cửa hàng (nhiều cửa hàng thuộc một công ty)", "ex": "Vinmart is a very famous chain store in Vietnam.", "exvi": "Vinmart là một chuỗi cửa hàng rất nổi tiếng ở Việt Nam.", "g": "Lesson 4 – Mua sắm"}, {"w": "sale", "ipa": "/seɪl/", "t": "n", "vi": "đợt giảm giá, khuyến mãi", "ex": "Shopee has a sale every month.", "exvi": "Shopee có đợt giảm giá mỗi tháng.", "g": "Lesson 4 – Mua sắm"}, {"w": "basket", "ipa": "/ˈbɑːskɪt/", "t": "n", "vi": "giỏ xách (có quai)", "ex": "You can use the shopping basket in the market for free.", "exvi": "Bạn có thể dùng giỏ mua sắm ở chợ miễn phí.", "g": "Lesson 4 – Mua sắm"}, {"w": "cart", "ipa": "/kɑːt/", "t": "n", "vi": "xe đẩy hàng", "ex": "Could you give me the cart?", "exvi": "Bạn đưa giúp tôi cái xe đẩy được không?", "g": "Lesson 4 – Mua sắm"}, {"w": "shelf", "ipa": "/ʃelf/", "t": "n", "vi": "kệ, giá (số nhiều: shelves)", "ex": "Tommy looked at all the shelves but still couldn't find the ketchup.", "exvi": "Tommy nhìn hết các kệ nhưng vẫn không tìm thấy tương cà.", "g": "Lesson 4 – Mua sắm"}, {"w": "shopping bag", "ipa": "/ˈʃɒpɪŋ bæɡ/", "t": "n", "vi": "túi mua sắm", "ex": "She is carrying a heavy shopping bag.", "exvi": "Cô ấy đang xách một túi mua sắm nặng.", "g": "Lesson 4 – Mua sắm"}, {"w": "changing room", "ipa": "/ˈtʃeɪndʒɪŋ ruːm/", "t": "n", "vi": "phòng thay đồ", "ex": "Erin is trying on some clothes in the changing room.", "exvi": "Erin đang mặc thử vài bộ đồ trong phòng thay đồ.", "g": "Lesson 4 – Mua sắm"}, {"w": "cash register", "ipa": "/ˈkæʃ ˈredʒɪstə/", "t": "n", "vi": "máy tính tiền", "ex": "He gave her $10 from the cash register.", "exvi": "Anh ấy đưa cho cô ấy 10 đô la từ máy tính tiền.", "g": "Lesson 4 – Mua sắm"}, {"w": "receipt", "ipa": "/rɪˈsiːt/", "t": "n", "vi": "hóa đơn, biên lai (giấy xác nhận đã thanh toán)", "ex": "Do you need a receipt for that?", "exvi": "Bạn có cần hóa đơn cho món đó không?", "g": "Lesson 4 – Mua sắm"}, {"w": "checkout", "ipa": "/ˈtʃekaʊt/", "t": "n", "vi": "quầy thanh toán (siêu thị)", "ex": "Your fruit and vegetables will be weighed at the checkout.", "exvi": "Trái cây và rau của bạn sẽ được cân ở quầy thanh toán.", "g": "Lesson 4 – Mua sắm"}, {"w": "shop assistant / clerk", "ipa": "/ˈʃɒp əˌsɪstənt/ /klɑːk/", "t": "n", "vi": "nhân viên bán hàng", "ex": "I'm a regular customer so I know every shop assistant here.", "exvi": "Tôi là khách quen nên biết mọi nhân viên bán hàng ở đây.", "g": "Lesson 4 – Mua sắm"}, {"w": "customer", "ipa": "/ˈkʌstəmə/", "t": "n", "vi": "khách hàng", "ex": "I'm a regular customer so I know every shop assistant here.", "exvi": "Tôi là khách quen nên biết mọi nhân viên bán hàng ở đây.", "g": "Lesson 4 – Mua sắm"}, {"w": "try on", "ipa": "/traɪ ɒn/", "t": "cụm động từ", "vi": "mặc thử", "ex": "Erin is trying on some clothes in the changing room.", "exvi": "Erin đang mặc thử vài bộ đồ trong phòng thay đồ.", "g": "Lesson 4 – Mua sắm"}, {"w": "take something back to a shop", "ipa": "/teɪk ˈsʌmθɪŋ bæk tə ə ʃɒp/", "t": "cụm động từ", "vi": "mang trả hàng lại cửa hàng", "ex": "Have you ever tried to take something back to a shop without the receipt?", "exvi": "Bạn đã bao giờ thử mang trả hàng lại cửa hàng mà không có hóa đơn chưa?", "g": "Lesson 4 – Mua sắm"}, {"w": "have an argument with", "ipa": "/hæv ən ˈɑːɡjumənt wɪð/", "t": "cụm động từ", "vi": "cãi nhau với", "ex": "Have you ever had an argument with a shop assistant?", "exvi": "Bạn đã bao giờ cãi nhau với nhân viên bán hàng chưa?", "g": "Lesson 4 – Mua sắm"}, {"w": "bank card", "ipa": "/ˈbæŋk kɑːd/", "t": "n", "vi": "thẻ ngân hàng", "ex": "Have you ever lost a bank card?", "exvi": "Bạn đã bao giờ làm mất thẻ ngân hàng chưa?", "g": "Lesson 4 – Mua sắm"}, {"w": "excited", "ipa": "/ɪkˈsaɪtɪd/", "t": "adj", "vi": "hào hứng, phấn khích (cảm xúc của người)", "ex": "He is excited.", "exvi": "Anh ấy đang hào hứng.", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "exciting", "ipa": "/ɪkˈsaɪtɪŋ/", "t": "adj", "vi": "thú vị, gây hào hứng (người hoặc vật gây ra cảm xúc)", "ex": "The football match is exciting.", "exvi": "Trận bóng đá rất thú vị.", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "bored", "ipa": "/bɔːd/", "t": "adj", "vi": "thấy chán (cảm xúc của người)", "ex": "I'm bored on Sunday afternoons.", "exvi": "Tôi thấy chán vào các chiều Chủ nhật.", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "boring", "ipa": "/ˈbɔːrɪŋ/", "t": "adj", "vi": "chán, tẻ nhạt (thứ gây ra cảm xúc)", "ex": "Do you think Sundays are usually boring?", "exvi": "Bạn có nghĩ Chủ nhật thường chán không?", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "depressed", "ipa": "/dɪˈprest/", "t": "adj", "vi": "buồn chán, chán nản", "ex": "What kind of weather makes you feel depressed?", "exvi": "Loại thời tiết nào khiến bạn thấy buồn chán?", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "relaxing", "ipa": "/rɪˈlæksɪŋ/", "t": "adj", "vi": "thư giãn (hoạt động thư giãn)", "ex": "What activities do you find relaxing?", "exvi": "Bạn thấy hoạt động nào thư giãn?", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "relaxed", "ipa": "/rɪˈlækst/", "t": "adj", "vi": "thấy thư thái, thoải mái", "ex": "Do you usually feel relaxed at the end of the weekend?", "exvi": "Cuối tuần bạn có thường thấy thư thái không?", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "interested", "ipa": "/ˈɪntrəstɪd/", "t": "adj", "vi": "quan tâm, hứng thú", "ex": "What sports are you interested in?", "exvi": "Bạn quan tâm đến môn thể thao nào?", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "interesting", "ipa": "/ˈɪntrəstɪŋ/", "t": "adj", "vi": "thú vị, hay", "ex": "The book is very interesting.", "exvi": "Cuốn sách rất hay.", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "frightened", "ipa": "/ˈfraɪtnd/", "t": "adj", "vi": "sợ hãi", "ex": "What were you frightened of when you were a child?", "exvi": "Hồi nhỏ bạn sợ điều gì?", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "frightening", "ipa": "/ˈfraɪtnɪŋ/", "t": "adj", "vi": "đáng sợ", "ex": "The film was frightening.", "exvi": "Bộ phim thật đáng sợ.", "g": "Lesson 5 – Tính từ -ed / -ing"}, {"w": "something", "ipa": "/ˈsʌmθɪŋ/", "t": "pron", "vi": "một thứ gì đó", "ex": "Would you like something to drink?", "exvi": "Bạn có muốn uống gì không?", "g": "Lesson 5 – something / anything / nothing"}, {"w": "anything", "ipa": "/ˈeniθɪŋ/", "t": "pron", "vi": "bất cứ thứ gì, cái gì", "ex": "I didn't do anything last night.", "exvi": "Tối qua tôi không làm gì cả.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "nothing", "ipa": "/ˈnʌθɪŋ/", "t": "pron", "vi": "không có gì", "ex": "There's nothing interesting at the cinema tonight.", "exvi": "Tối nay rạp chiếu phim không có gì hay.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "somewhere", "ipa": "/ˈsʌmweə/", "t": "adv", "vi": "một nơi nào đó", "ex": "We're going somewhere hot and sunny.", "exvi": "Chúng tôi sẽ đến một nơi nóng và nắng.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "anywhere", "ipa": "/ˈeniweə/", "t": "adv", "vi": "bất cứ nơi nào", "ex": "Did you go anywhere exciting on Friday night?", "exvi": "Tối thứ Sáu bạn có đi đâu thú vị không?", "g": "Lesson 5 – something / anything / nothing"}, {"w": "nowhere", "ipa": "/ˈnəʊweə/", "t": "adv", "vi": "không nơi nào", "ex": "There's nowhere to go swimming - the pool is closed.", "exvi": "Không có chỗ nào để đi bơi, hồ bơi đóng cửa rồi.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "somebody / someone", "ipa": "/ˈsʌmbədi/ /ˈsʌmwʌn/", "t": "pron", "vi": "một người nào đó", "ex": "Somebody phoned when you were out.", "exvi": "Có người gọi khi bạn đi vắng.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "anybody / anyone", "ipa": "/ˈenibɒdi/ /ˈeniwʌn/", "t": "pron", "vi": "bất cứ ai", "ex": "Did anybody see you when you left the house?", "exvi": "Có ai thấy bạn lúc bạn ra khỏi nhà không?", "g": "Lesson 5 – something / anything / nothing"}, {"w": "nobody / no one", "ipa": "/ˈnəʊbɒdi/ /ˈnəʊ wʌn/", "t": "pron", "vi": "không ai", "ex": "I rang the doorbell, but nobody answered.", "exvi": "Tôi bấm chuông cửa nhưng không ai trả lời.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "jealous", "ipa": "/ˈdʒeləs/", "t": "adj", "vi": "ghen tị", "ex": "They feel jealous of them.", "exvi": "Họ cảm thấy ghen tị với những người đó.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "colleague", "ipa": "/ˈkɒliːɡ/", "t": "n", "vi": "đồng nghiệp", "ex": "Their colleagues think they've had a weekend away in the sun.", "exvi": "Đồng nghiệp nghĩ họ đã có kỳ nghỉ cuối tuần đi chơi nơi nắng ấm.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "fake tan", "ipa": "/ˈfeɪk tæn/", "t": "n", "vi": "kem làm da rám nắng giả", "ex": "Some people put on fake tan on Sundays.", "exvi": "Một số người bôi kem làm da rám nắng giả vào Chủ nhật.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "invent", "ipa": "/ɪnˈvent/", "t": "v", "vi": "bịa ra, sáng tạo ra", "ex": "People invent stories about their weekend.", "exvi": "Mọi người bịa ra chuyện về cuối tuần của họ.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "lie", "ipa": "/laɪ/", "t": "v / n", "vi": "nói dối; lời nói dối", "ex": "One in ten people sometimes lie about their lives on social media.", "exvi": "Cứ mười người thì có một người đôi khi nói dối về cuộc sống của mình trên mạng xã hội.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "liar", "ipa": "/ˈlaɪə/", "t": "n", "vi": "kẻ nói dối", "ex": "He's a terrible liar.", "exvi": "Anh ta nói dối rất tệ.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "takeaway", "ipa": "/ˈteɪkəweɪ/", "t": "n", "vi": "đồ ăn mang về", "ex": "We ordered takeaway on Saturday night.", "exvi": "Tối thứ Bảy chúng tôi gọi đồ ăn mang về.", "g": "Lesson 5 – something / anything / nothing"}, {"w": "weekend away", "ipa": "/ˈwiːkend əˈweɪ/", "t": "n", "vi": "kỳ nghỉ cuối tuần đi chơi xa", "ex": "They've had a weekend away in the sun.", "exvi": "Họ đã có một kỳ nghỉ cuối tuần đi chơi nơi nắng ấm.", "g": "Lesson 5 – Reading #GreatWeekend"}, {"w": "counter", "ipa": "/ˈkaʊntə/", "t": "n", "vi": "quầy (bán hàng, tính tiền)", "ex": "The cheese is at the deli counter.", "exvi": "Phô mai ở quầy đồ nguội.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "deli", "ipa": "/ˈdeli/", "t": "n", "vi": "quầy/cửa hàng đồ nguội, thức ăn làm sẵn", "ex": "I bought some ham at the deli.", "exvi": "Tôi mua ít giăm bông ở quầy đồ nguội.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "scale", "ipa": "/skeɪl/", "t": "n", "vi": "cái cân", "ex": "Put the apples on the scale.", "exvi": "Hãy đặt táo lên cân.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "frozen foods", "ipa": "/ˈfrəʊzn fuːdz/", "t": "n", "vi": "thực phẩm đông lạnh", "ex": "The frozen foods are at the back of the shop.", "exvi": "Thực phẩm đông lạnh ở phía cuối cửa hàng.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "dairy products", "ipa": "/ˈdeəri ˈprɒdʌkts/", "t": "n", "vi": "sản phẩm từ sữa", "ex": "Milk and cheese are dairy products.", "exvi": "Sữa và phô mai là sản phẩm từ sữa.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "aisle", "ipa": "/aɪl/", "t": "n", "vi": "lối đi giữa các dãy kệ", "ex": "The pasta is in aisle 5.", "exvi": "Mì ống ở lối đi số 5.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "canned goods", "ipa": "/kænd ɡʊdz/", "t": "n", "vi": "đồ hộp", "ex": "Canned goods can last for a long time.", "exvi": "Đồ hộp có thể để được rất lâu.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "cashier", "ipa": "/kæˈʃɪə/", "t": "n", "vi": "nhân viên thu ngân", "ex": "The cashier gave me my receipt.", "exvi": "Nhân viên thu ngân đưa tôi hóa đơn.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "conveyor belt", "ipa": "/kənˈveɪə belt/", "t": "n", "vi": "băng chuyền (ở quầy thanh toán)", "ex": "Put your shopping on the conveyor belt.", "exvi": "Hãy đặt hàng của bạn lên băng chuyền.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "beverages", "ipa": "/ˈbevərɪdʒɪz/", "t": "n", "vi": "đồ uống (cách nói trang trọng/ghi trên biển)", "ex": "Beverages are in aisle 3.", "exvi": "Đồ uống ở lối đi số 3.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "household items", "ipa": "/ˈhaʊshəʊld ˈaɪtəmz/", "t": "n", "vi": "đồ gia dụng", "ex": "You can buy household items like soap and towels here.", "exvi": "Bạn có thể mua đồ gia dụng như xà phòng và khăn ở đây.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "bin", "ipa": "/bɪn/", "t": "n", "vi": "thùng, ngăn đựng hàng (cũng là thùng rác)", "ex": "The cheap socks are in the bin by the door.", "exvi": "Tất giá rẻ nằm trong thùng cạnh cửa.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "shopping cart / trolley", "ipa": "/ˈʃɒpɪŋ kɑːt/ /ˈtrɒli/", "t": "n", "vi": "xe đẩy hàng", "ex": "Can I have a shopping cart, please?", "exvi": "Cho tôi mượn một xe đẩy hàng được không?", "g": "Video – Siêu thị (Supermarket)"}, {"w": "check out", "ipa": "/tʃek aʊt/", "t": "phrasal v", "vi": "thanh toán rồi rời đi; làm thủ tục thanh toán", "ex": "Please check out at the front desk.", "exvi": "Vui lòng thanh toán ở quầy phía trước.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "go shopping", "ipa": "/ɡəʊ ˈʃɒpɪŋ/", "t": "v phrase", "vi": "đi mua sắm", "ex": "I go shopping on Saturday mornings.", "exvi": "Tôi đi mua sắm vào các sáng thứ Bảy.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "have in stock", "ipa": "/hæv ɪn stɒk/", "t": "v phrase", "vi": "còn hàng, có sẵn trong kho", "ex": "Do you have this in stock?", "exvi": "Món này bạn còn hàng không?", "g": "Video – Siêu thị (Supermarket)"}, {"w": "wait in the checkout queue", "ipa": "/weɪt ɪn ðə ˈtʃekaʊt kjuː/", "t": "v phrase", "vi": "xếp hàng chờ ở quầy thanh toán", "ex": "I waited in the checkout queue for ten minutes.", "exvi": "Tôi xếp hàng chờ ở quầy thanh toán mười phút.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "load a cart", "ipa": "/ləʊd ə kɑːt/", "t": "v phrase", "vi": "chất hàng lên xe đẩy", "ex": "We loaded the cart with food for the party.", "exvi": "Chúng tôi chất đầy xe đẩy đồ ăn cho bữa tiệc.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "push a cart", "ipa": "/pʊʃ ə kɑːt/", "t": "v phrase", "vi": "đẩy xe đẩy hàng", "ex": "He pushed the cart to the checkout.", "exvi": "Anh ấy đẩy xe đến quầy thanh toán.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "pay in cash", "ipa": "/peɪ ɪn kæʃ/", "t": "v phrase", "vi": "trả bằng tiền mặt", "ex": "I'd like to pay in cash.", "exvi": "Tôi muốn trả bằng tiền mặt.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "pay by credit card", "ipa": "/peɪ baɪ ˈkredɪt kɑːd/", "t": "v phrase", "vi": "trả bằng thẻ tín dụng", "ex": "Can I pay by credit card?", "exvi": "Tôi trả bằng thẻ tín dụng được không?", "g": "Video – Siêu thị (Supermarket)"}, {"w": "ask for a refund", "ipa": "/ɑːsk fɔː ə ˈriːfʌnd/", "t": "v phrase", "vi": "yêu cầu hoàn tiền", "ex": "I want to ask for a refund.", "exvi": "Tôi muốn yêu cầu hoàn tiền.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "exchange an item / a product", "ipa": "/ɪksˈtʃeɪndʒ ən ˈaɪtəm/", "t": "v phrase", "vi": "đổi hàng, đổi sản phẩm", "ex": "Can I exchange this shirt for a bigger size?", "exvi": "Tôi đổi áo này sang cỡ lớn hơn được không?", "g": "Video – Siêu thị (Supermarket)"}, {"w": "ask for a receipt", "ipa": "/ɑːsk fɔː ə rɪˈsiːt/", "t": "v phrase", "vi": "xin hóa đơn", "ex": "Don't forget to ask for a receipt.", "exvi": "Đừng quên xin hóa đơn.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "get a receipt", "ipa": "/ɡet ə rɪˈsiːt/", "t": "v phrase", "vi": "nhận hóa đơn", "ex": "I always get a receipt when I buy something.", "exvi": "Tôi luôn nhận hóa đơn khi mua đồ.", "g": "Video – Siêu thị (Supermarket)"}, {"w": "wear", "ipa": "/weə/", "t": "v", "vi": "mặc, đội, đeo, mang (quần áo, giày, kính, trang sức)", "ex": "She wore a red dress to the party.", "exvi": "Cô ấy mặc một chiếc váy đỏ đến bữa tiệc.", "g": "Từ đơn"}, {"w": "tired", "ipa": "/ˈtaɪəd/", "t": "adj", "vi": "mệt, mệt mỏi (cảm xúc của người)", "ex": "I'm tired because the work is tiring.", "exvi": "Tôi mệt vì công việc rất mệt.", "g": "Video – Bored vs Boring (-ed / -ing)"}, {"w": "tiring", "ipa": "/ˈtaɪərɪŋ/", "t": "adj", "vi": "gây mệt, mệt nhọc (thứ gây ra cảm giác)", "ex": "It was a long and tiring day.", "exvi": "Đó là một ngày dài và mệt nhọc.", "g": "Video – Bored vs Boring (-ed / -ing)"}, {"w": "surprised", "ipa": "/səˈpraɪzd/", "t": "adj", "vi": "ngạc nhiên (cảm xúc của người)", "ex": "I was surprised by the news.", "exvi": "Tôi ngạc nhiên trước tin đó.", "g": "Video – Bored vs Boring (-ed / -ing)"}, {"w": "surprising", "ipa": "/səˈpraɪzɪŋ/", "t": "adj", "vi": "gây ngạc nhiên, bất ngờ", "ex": "The news was surprising.", "exvi": "Tin đó thật bất ngờ.", "g": "Video – Bored vs Boring (-ed / -ing)"}, {"w": "reason", "ipa": "/ˈriːzn/", "t": "n", "vi": "lý do, nguyên nhân", "ex": "The lesson was the reason I felt bored.", "exvi": "Bài học là lý do tôi thấy chán.", "g": "Video – Bored vs Boring (-ed / -ing)"}, {"w": "hundred", "ipa": "/ˈhʌndrəd/", "t": "n", "vi": "một trăm", "ex": "245: Two hundred and forty-five.", "exvi": "245: hai trăm bốn mươi lăm.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "thousand", "ipa": "/ˈθaʊzənd/", "t": "n", "vi": "một nghìn", "ex": "1,000: One thousand.", "exvi": "1.000: một nghìn.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "million", "ipa": "/ˈmɪljən/", "t": "n", "vi": "một triệu", "ex": "10,000,000: Ten million.", "exvi": "10.000.000: mười triệu.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "percent", "ipa": "/pəˈsent/", "t": "n", "vi": "phần trăm", "ex": "50%: Fifty percent.", "exvi": "50%: năm mươi phần trăm.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "fraction", "ipa": "/ˈfrækʃən/", "t": "n", "vi": "phân số", "ex": "2/3: Two thirds.", "exvi": "2/3: hai phần ba.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "decimal", "ipa": "/ˈdesɪməl/", "t": "n", "vi": "số thập phân", "ex": "9.2: Nine point two.", "exvi": "9,2: chín phẩy hai.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "approximate", "ipa": "/əˈprɒksɪmət/", "t": "adj", "vi": "xấp xỉ, gần đúng", "ex": "About 500 students attended the event.", "exvi": "Khoảng 500 sinh viên đã tham dự sự kiện.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "cardinal number", "ipa": "/ˈkɑːdɪnəl ˈnʌmbə/", "t": "n", "vi": "số đếm", "ex": "One, two, three are cardinal numbers.", "exvi": "One, two, three là các số đếm.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "ordinal number", "ipa": "/ˈɔːdɪnəl ˈnʌmbə/", "t": "n", "vi": "số thứ tự", "ex": "First, second, third are ordinal numbers.", "exvi": "First, second, third là các số thứ tự.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "demanding", "ipa": "/dɪˈmɑːndɪŋ/", "t": "adj", "vi": "đòi hỏi cao, khắt khe", "ex": "My job is very demanding, so I don't have much free time.", "exvi": "Công việc của tôi đòi hỏi rất cao nên tôi không có nhiều thời gian rảnh.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "work remotely", "ipa": "/wɜːk rɪˈməʊtli/", "t": "phrase", "vi": "làm việc từ xa", "ex": "Working remotely allows me to have more flexible hours.", "exvi": "Làm việc từ xa giúp tôi có giờ giấc linh hoạt hơn.", "g": "Lesson 7 – Các loại số / thay đổi cuộc sống"}, {"w": "boring", "ipa": "/ˈbɔːrɪŋ/", "t": "adj", "vi": "nhàm chán", "ex": "This town is so boring.", "exvi": "Thị trấn này nhàm chán quá.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "crowded", "ipa": "/ˈkraʊdɪd/", "t": "adj", "vi": "đông đúc", "ex": "The market is crowded every weekend.", "exvi": "Chợ đông đúc vào mỗi cuối tuần.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "dangerous", "ipa": "/ˈdeɪndʒərəs/", "t": "adj", "vi": "nguy hiểm", "ex": "This area is dangerous at night.", "exvi": "Khu này nguy hiểm vào ban đêm.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "modern", "ipa": "/ˈmɒdn/", "t": "adj", "vi": "hiện đại", "ex": "The city has many modern buildings.", "exvi": "Thành phố có nhiều tòa nhà hiện đại.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "noisy", "ipa": "/ˈnɔɪzi/", "t": "adj", "vi": "ồn ào", "ex": "The streets are very noisy.", "exvi": "Đường phố rất ồn ào.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "polluted", "ipa": "/pəˈluːtɪd/", "t": "adj", "vi": "ô nhiễm", "ex": "The river is heavily polluted.", "exvi": "Con sông bị ô nhiễm nặng.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "clean", "ipa": "/kliːn/", "t": "adj", "vi": "sạch sẽ", "ex": "This park is so clean and green.", "exvi": "Công viên này sạch và xanh quá.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "exciting", "ipa": "/ɪkˈsaɪtɪŋ/", "t": "adj", "vi": "thú vị, sôi động", "ex": "This city has an exciting nightlife.", "exvi": "Thành phố này có cuộc sống về đêm sôi động.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "historic", "ipa": "/hɪˈstɒrɪk/", "t": "adj", "vi": "có tính lịch sử", "ex": "The town is famous for its historic sites.", "exvi": "Thị trấn nổi tiếng với các di tích lịch sử.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "quiet", "ipa": "/ˈkwaɪət/", "t": "adj", "vi": "yên tĩnh", "ex": "The village is very quiet and peaceful.", "exvi": "Ngôi làng rất yên tĩnh và thanh bình.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "safe", "ipa": "/seɪf/", "t": "adj", "vi": "an toàn", "ex": "This neighborhood is very safe for kids.", "exvi": "Khu phố này rất an toàn cho trẻ em.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "cathedral", "ipa": "/kəˈθiːdrəl/", "t": "n", "vi": "nhà thờ lớn", "ex": "The cathedral is the most famous landmark.", "exvi": "Nhà thờ lớn là địa danh nổi tiếng nhất.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "statue", "ipa": "/ˈstætʃuː/", "t": "n", "vi": "bức tượng", "ex": "There's a large statue in the city square.", "exvi": "Có một bức tượng lớn ở quảng trường thành phố.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "mosque", "ipa": "/mɒsk/", "t": "n", "vi": "nhà thờ Hồi giáo", "ex": "The mosque is a beautiful building.", "exvi": "Nhà thờ Hồi giáo là một công trình đẹp.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "harbour", "ipa": "/ˈhɑːbə/", "t": "n", "vi": "cảng", "ex": "The harbour is full of fishing boats.", "exvi": "Cảng đầy những thuyền đánh cá.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "canal", "ipa": "/kəˈnæl/", "t": "n", "vi": "kênh đào", "ex": "The city has a network of canals.", "exvi": "Thành phố có mạng lưới kênh đào.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "temple", "ipa": "/ˈtempl/", "t": "n", "vi": "ngôi đền, chùa", "ex": "The temple is a popular tourist attraction.", "exvi": "Ngôi đền là điểm thu hút khách du lịch.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "ruin", "ipa": "/ˈruːɪn/", "t": "n", "vi": "tàn tích (thường dùng số nhiều: ruins)", "ex": "They visited the ruins of an ancient castle.", "exvi": "Họ đã tham quan tàn tích của một lâu đài cổ.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "shopping centre", "ipa": "/ˈʃɒpɪŋ ˈsentə/", "t": "n", "vi": "trung tâm mua sắm", "ex": "There's a big shopping centre near my house.", "exvi": "Có một trung tâm mua sắm lớn gần nhà tôi.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "bridge", "ipa": "/brɪdʒ/", "t": "n", "vi": "cây cầu", "ex": "The bridge connects two parts of the city.", "exvi": "Cây cầu nối hai phần của thành phố.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "stunning", "ipa": "/ˈstʌnɪŋ/", "t": "adj", "vi": "tuyệt đẹp, gây ấn tượng mạnh", "ex": "Cat Ba Island is known for its stunning natural scenery.", "exvi": "Đảo Cát Bà nổi tiếng với phong cảnh thiên nhiên tuyệt đẹp.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "limestone cliff", "ipa": "/ˈlaɪmstəʊn klɪf/", "t": "n", "vi": "vách đá vôi", "ex": "Cat Ba Island has stunning limestone cliffs that rise from the sea.", "exvi": "Đảo Cát Bà có những vách đá vôi tuyệt đẹp nhô lên từ biển.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "pristine", "ipa": "/ˈprɪstiːn/", "t": "adj", "vi": "nguyên sơ, chưa bị tác động", "ex": "The beaches on Cat Ba Island are pristine and unspoiled.", "exvi": "Các bãi biển ở đảo Cát Bà còn nguyên sơ, chưa bị tàn phá.", "g": "Lesson 8 – Mô tả thành phố"}, {"w": "heart attack", "ipa": "/hɑːt əˈtæk/", "t": "n", "vi": "cơn đau tim", "ex": "She died of a massive heart attack.", "exvi": "Bà ấy qua đời vì một cơn đau tim nặng.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "blood pressure", "ipa": "/blʌd ˈpreʃə/", "t": "n", "vi": "huyết áp", "ex": "The nurse took my blood pressure.", "exvi": "Y tá đã đo huyết áp cho tôi.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "liver", "ipa": "/ˈlɪvə/", "t": "n", "vi": "gan", "ex": "He has a healthy liver.", "exvi": "Anh ấy có lá gan khỏe mạnh.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "muscle", "ipa": "/ˈmʌsəl/", "t": "n", "vi": "cơ bắp", "ex": "Exercising strengthens your muscles.", "exvi": "Tập thể dục làm cơ bắp khỏe hơn.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "bone", "ipa": "/bəʊn/", "t": "n", "vi": "xương", "ex": "Milk is good for your bones.", "exvi": "Sữa tốt cho xương.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "teeth", "ipa": "/tiːθ/", "t": "n", "vi": "răng (số nhiều của tooth)", "ex": "You should brush your teeth twice a day.", "exvi": "Bạn nên đánh răng hai lần một ngày.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "juice", "ipa": "/dʒuːs/", "t": "n", "vi": "nước ép hoa quả", "ex": "I drink orange juice every morning.", "exvi": "Sáng nào tôi cũng uống nước cam.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "wine", "ipa": "/waɪn/", "t": "n", "vi": "rượu vang", "ex": "Red wine is good for your heart in moderation.", "exvi": "Rượu vang đỏ tốt cho tim nếu uống điều độ.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "milk", "ipa": "/mɪlk/", "t": "n", "vi": "sữa", "ex": "I prefer almond milk to cow's milk.", "exvi": "Tôi thích sữa hạnh nhân hơn sữa bò.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "enough", "ipa": "/ɪˈnʌf/", "t": "adv/adj", "vi": "đủ", "ex": "Do we have enough chairs for everyone?", "exvi": "Chúng ta có đủ ghế cho mọi người không?", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "too", "ipa": "/tuː/", "t": "adv", "vi": "quá", "ex": "This bag is too heavy to carry.", "exvi": "Cái túi này quá nặng để xách.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "too much", "ipa": "/tuː mʌtʃ/", "t": "phrase", "vi": "quá nhiều (đi với danh từ không đếm được, hoặc đứng sau động từ)", "ex": "He talks too much.", "exvi": "Anh ấy nói quá nhiều.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "too many", "ipa": "/tuː ˈmeni/", "t": "phrase", "vi": "quá nhiều (đi với danh từ đếm được số nhiều)", "ex": "There are too many cars on the road.", "exvi": "Có quá nhiều xe trên đường.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "stay hydrated", "ipa": "/steɪ ˈhaɪdreɪtɪd/", "t": "phrase", "vi": "giữ cơ thể đủ nước", "ex": "You need to drink more water to stay hydrated.", "exvi": "Bạn cần uống nhiều nước hơn để giữ cơ thể đủ nước.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "avoid", "ipa": "/əˈvɔɪd/", "t": "v", "vi": "tránh, tránh làm điều gì", "ex": "Try to avoid spending money on unnecessary items.", "exvi": "Cố gắng tránh chi tiền vào những thứ không cần thiết.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "purchase", "ipa": "/ˈpɜːtʃəs/", "t": "n", "vi": "món đã mua, việc mua hàng (số nhiều: purchases)", "ex": "These purchases are not essential.", "exvi": "Những món đã mua này không thật sự cần thiết.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}, {"w": "browse social media", "ipa": "/braʊz ˈsəʊʃl ˈmiːdiə/", "t": "phrase", "vi": "lướt mạng xã hội", "ex": "She spends hours browsing social media every day.", "exvi": "Cô ấy dành hàng giờ lướt mạng xã hội mỗi ngày.", "g": "Lesson 9 – Sức khỏe và cơ thể / too, enough"}];
+/* Ngân hàng ngữ pháp: lấy từ mục Mẹo ghi nhớ (T01-T12), Phân biệt nhanh và ghi chú Lesson 1-9 của anh */
+var MCQ=[
+{t:"been / gone",q:"Tom isn't here. He has ___ to the bank, so he'll be back soon.",o:["been","gone","going","went"],a:1,w:"has gone to = đã đi và CHƯA về. (Tom không ở đây. Anh ấy đã đi ngân hàng, lát nữa sẽ về.)"},
+{t:"been / gone",q:"I'm back! I've just ___ to the shop.",o:["been","gone","go","went"],a:0,w:"have been to = đã đi và ĐÃ về. (Tôi về rồi! Tôi vừa đi cửa hàng về.)"},
+{t:"been / gone",q:"She has ___ to Da Nang twice. She loves it.",o:["gone","been","going","went"],a:1,w:"Nói về trải nghiệm đã đi rồi về dùng have been to. (Cô ấy đã đến Đà Nẵng hai lần.)"},
+{t:"have / has",q:"She ___ cleaned her room.",o:["have","has","is","do"],a:1,w:"he, she, it + has. (Cô ấy đã dọn phòng.)"},
+{t:"have / has",q:"They ___ finished their homework.",o:["has","have","are","did"],a:1,w:"I, you, we, they + have. (Họ đã làm xong bài tập.)"},
+{t:"lay - laid",q:"She has just ___ the table.",o:["layed","laid","lain","lay"],a:1,w:"lay – laid – laid, không viết layed. (Cô ấy vừa bày bàn ăn xong.)"},
+{t:"just / yet / already",q:"Have you done the laundry ___?",o:["just","already","yet","ever"],a:2,w:"yet đứng cuối câu hỏi và câu phủ định. (Bạn đã giặt đồ chưa?)"},
+{t:"just / yet / already",q:"I've ___ seen her at the bus stop.",o:["yet","just","ever","since"],a:1,w:"just = vừa mới, đứng giữa have và V3. (Tôi vừa nhìn thấy cô ấy ở trạm xe buýt.)"},
+{t:"just / yet / already",q:"I haven't done my homework ___.",o:["just","already","yet","never"],a:2,w:"Câu phủ định + yet = chưa. (Tôi vẫn chưa làm bài tập.)"},
+{t:"just / yet / already",q:"You've ___ eaten? That was quick!",o:["yet","already","ever","still"],a:1,w:"already = đã rồi, thường kèm ngạc nhiên. (Bạn ăn xong rồi à? Nhanh vậy!)"},
+{t:"So sánh hơn",q:"This book is ___ that one.",o:["more interesting than","interesting than","more interesting that","most interesting than"],a:0,w:"Tính từ dài: more + adj + than. (Cuốn này thú vị hơn cuốn kia.)"},
+{t:"So sánh hơn",q:"He's ___ me.",o:["tall than","taller than","more tall than","tallest than"],a:1,w:"Tính từ ngắn thêm -er, luôn có than. (Anh ấy cao hơn tôi.)"},
+{t:"So sánh hơn",q:"My new flat is ___ than my old one.",o:["quiet","quieter","more quiet","quietest"],a:1,w:"quiet là tính từ ngắn: quieter than. (Căn hộ mới yên tĩnh hơn căn cũ.)"},
+{t:"So sánh hơn",q:"This sofa is ___ comfortable than that one. (kém thoải mái hơn)",o:["less","least","more","as"],a:0,w:"less + adj + than = kém hơn. (Ghế sofa này kém thoải mái hơn cái kia.)"},
+{t:"So sánh bằng",q:"The food here isn't ___ it was.",o:["as good as","so good than","more good as","good as"],a:0,w:"not as + adj + as. (Đồ ăn ở đây không còn ngon như trước.)"},
+{t:"So sánh bằng",q:"She doesn't run ___ her friend.",o:["as quickly as","as quick than","more quickly as","so quickly than"],a:0,w:"Bổ nghĩa động từ run dùng trạng từ quickly: as quickly as. (Cô ấy chạy không nhanh bằng bạn.)"},
+{t:"Tính từ hay trạng từ",q:"She works ___ than her colleagues.",o:["more efficient","more efficiently","efficienter","most efficiently"],a:1,w:"Bổ nghĩa động từ works dùng trạng từ: more efficiently than. (Cô ấy làm việc hiệu quả hơn đồng nghiệp.)"},
+{t:"Tính từ hay trạng từ",q:"He drives ___ than his brother. (kém cẩn thận hơn)",o:["less careful","less carefully","least carefully","more careless"],a:1,w:"drives là động từ nên dùng trạng từ: less carefully than. (Anh ấy lái kém cẩn thận hơn anh trai.)"},
+{t:"So sánh nhất",q:"Tokyo is ___ city in the world.",o:["the cleaner","cleanest","the cleanest","the most clean"],a:2,w:"Ngắn: the + adj-est. (Tokyo là thành phố sạch nhất thế giới.)"},
+{t:"So sánh nhất",q:"This is ___ place I've ever visited.",o:["the most exciting","the excitingest","most exciting","more exciting"],a:0,w:"Tính từ dài: the most + adj. (Đây là nơi thú vị nhất tôi từng đến.)"},
+{t:"So sánh nhất",q:"He speaks ___ in the class.",o:["the most fluently","more fluently","the fluentliest","most fluent"],a:0,w:"Trạng từ: the most + adv. (Anh ấy nói lưu loát nhất lớp.)"},
+{t:"Superlative + ever",q:"It's the most beautiful city I've ___ been to.",o:["yet","ever","already","just"],a:1,w:"the + so sánh nhất + have/has + ever + V3. (Đó là thành phố đẹp nhất tôi từng đến.)"},
+{t:"Superlative + ever",q:"That's the ___ film I've ever seen.",o:["more boring","boringest","most boring","boring"],a:2,w:"boring là tính từ dài: the most boring. (Đó là bộ phim chán nhất tôi từng xem.)"},
+{t:"much / many",q:"How ___ water do you drink a day?",o:["many","much","few","a lot"],a:1,w:"water không đếm được nên dùng much. (Mỗi ngày bạn uống bao nhiêu nước?)"},
+{t:"much / many",q:"I need ___ apples.",o:["a little","much","a few","a lot"],a:2,w:"apples đếm được nên dùng a few. (Tôi cần vài quả táo.)"},
+{t:"much / many",q:"We don't have ___ time.",o:["many","a few","much","a lot"],a:2,w:"time không đếm được, câu phủ định dùng much. (Chúng tôi không có nhiều thời gian.)"},
+{t:"too much / too many",q:"There's ___ noise here. I can't sleep.",o:["too many","too much","too","enough"],a:1,w:"noise không đếm được: too much. (Ở đây ồn quá. Tôi không ngủ được.)"},
+{t:"too much / too many",q:"There are ___ people at the party. It's very crowded.",o:["too much","too many","too","much"],a:1,w:"people đếm được số nhiều: too many. (Có quá nhiều người ở buổi tiệc.)"},
+{t:"too + adj",q:"It's ___ hot today. Let's stay inside.",o:["too","too much","too many","enough"],a:0,w:"too + adj/adv = quá. (Hôm nay nóng quá. Mình ở trong nhà đi.)"},
+{t:"too much / too many",q:"My boss ___ too much.",o:["talk","talks","talking","is talk"],a:1,w:"Chủ ngữ he/she/it thì động từ thêm s: talks too much. (Sếp tôi nói quá nhiều.)"},
+{t:"enough",q:"I don't have ___ time.",o:["time enough","enough time","enough of time","times enough"],a:1,w:"enough đứng TRƯỚC danh từ. (Tôi không có đủ thời gian.)"},
+{t:"enough",q:"He isn't ___ to win the race.",o:["enough fast","fast enough","enough quickly","fastly enough"],a:1,w:"enough đứng SAU tính từ. (Anh ấy không đủ nhanh để thắng cuộc đua.)"},
+{t:"enough",q:"Do you sleep ___?",o:["enough","enoughly","too","many"],a:0,w:"Động từ + enough. (Bạn ngủ đủ không?)"},
+{t:"-ed / -ing",q:"I'm ___ because the film is long.",o:["boring","bored","bore","bores"],a:1,w:"-ed = cảm giác của người. (Tôi thấy chán vì phim dài.)"},
+{t:"-ed / -ing",q:"The match was ___! Everyone shouted.",o:["excited","exciting","excite","excitement"],a:1,w:"-ing = thứ gây ra cảm giác. (Trận đấu thật hấp dẫn! Mọi người hò reo.)"},
+{t:"-ed / -ing",q:"She is ___ in history.",o:["interesting","interested","interest","interests"],a:1,w:"interested in = quan tâm đến. (Cô ấy quan tâm đến lịch sử.)"},
+{t:"-ed / -ing",q:"That horror film was really ___.",o:["frightened","frightening","fright","frighten"],a:1,w:"Phim gây ra cảm giác sợ: frightening. (Bộ phim kinh dị đó thật đáng sợ.)"},
+{t:"some / any / no",q:"I didn't do ___ yesterday.",o:["something","anything","nothing","everything"],a:1,w:"Câu phủ định dùng any-. (Hôm qua tôi không làm gì cả.)"},
+{t:"some / any / no",q:"There's ___ to do here. It's so boring.",o:["anything","something","nothing","any"],a:2,w:"nothing tự mang nghĩa phủ định, đi với động từ khẳng định. (Ở đây không có gì để làm.)"},
+{t:"some / any / no",q:"Would you like ___ to drink?",o:["anything","nothing","something","any"],a:2,w:"Lời mời dùng some-. (Bạn muốn uống gì không?)"},
+{t:"some / any / no",q:"Is there ___ in the water?",o:["somebody","anybody","nobody","somewhere"],a:1,w:"Câu hỏi dùng any-. (Có ai trong nước không?)"},
+{t:"do / make",q:"I ___ the bed every morning.",o:["do","make","take","put"],a:1,w:"make the bed = dọn giường (make = tạo ra, chuẩn bị)."},
+{t:"do / make",q:"She ___ the dishes after dinner.",o:["does","makes","puts","takes"],a:0,w:"do the dishes = rửa bát (do = việc chung)."},
+{t:"clean / clear / wipe / sweep",q:"After dinner, please ___ the table, then wipe it.",o:["clean","clear","sweep","set"],a:1,w:"clear = dọn đồ đi cho trống. Thường clear rồi mới wipe."},
+{t:"clean / clear / wipe / sweep",q:"Use a broom to ___ the floor.",o:["wipe","sweep","clear","set"],a:1,w:"sweep = quét bằng chổi. wipe = lau bằng khăn."},
+{t:"set / clear the table",q:"___ the table before dinner: put the plates and forks on it.",o:["Clear","Set","Wipe","Sweep"],a:1,w:"set the table = bày bàn ăn trước bữa. clear the table = dọn sau bữa."},
+{t:"pay by / in",q:"I'll pay ___ credit card.",o:["in","by","at","on"],a:1,w:"pay by card / by credit card. Còn pay in cash."},
+{t:"pay by / in",q:"Can I pay ___ cash?",o:["by","in","on","at"],a:1,w:"pay in cash (trả bằng tiền mặt)."},
+{t:"who / which / where",q:"It's a place ___ you can see paintings.",o:["who","which","where","whose"],a:2,w:"where cho nơi chốn. (Đó là nơi bạn có thể xem tranh.)"},
+{t:"who / which / where",q:"A pilot is someone ___ flies a plane.",o:["which","where","who","whose"],a:2,w:"who cho người. (Phi công là người lái máy bay.)"},
+{t:"who / which / where",q:"A camera is something ___ you use to take photos.",o:["who","which","where","whose"],a:1,w:"which cho vật. (Máy ảnh là thứ dùng để chụp ảnh.)"},
+{t:"Động từ bất quy tắc",q:"Yesterday I ___ a new shirt.",o:["buyed","bought","buy","buys"],a:1,w:"buy – bought – bought. (Hôm qua tôi mua một cái áo mới.)"},
+{t:"Động từ bất quy tắc",q:"We ___ a weekend away in Da Lat last month.",o:["have","had","has","haved"],a:1,w:"Có mốc thời gian đã qua (last month) dùng quá khứ: had. (Tháng trước chúng tôi đi chơi cuối tuần ở Đà Lạt.)"},
+{t:"Quá khứ đơn / hiện tại hoàn thành",q:"I ___ to Hoi An in 2023.",o:["have been","went","have gone","go"],a:1,w:"Có mốc thời gian xác định trong quá khứ (in 2023) dùng quá khứ đơn: went."},
+{t:"Động từ + giới từ",q:"I'm waiting ___ the bus.",o:["to","for","at","of"],a:1,w:"wait for. (Tôi đang đợi xe buýt.)"},
+{t:"Động từ + giới từ",q:"She agrees ___ me about this.",o:["with","to","on","for"],a:0,w:"agree with + người. (Cô ấy đồng ý với tôi về việc này.)"},
+{t:"Động từ + giới từ",q:"This wallet belongs ___ my father.",o:["for","at","to","with"],a:2,w:"belong to. (Chiếc ví này của bố tôi.)"},
+{t:"Động từ + giới từ",q:"We arrived ___ Hanoi at 9 pm.",o:["at","in","to","on"],a:1,w:"arrive in + thành phố, arrive at + địa điểm nhỏ. (Chúng tôi đến Hà Nội lúc 9 giờ tối.)"},
+{t:"Động từ + giới từ",q:"I spend a lot of money ___ food.",o:["for","on","at","in"],a:2,w:"spend ... on. (Tôi tiêu nhiều tiền vào đồ ăn.)"},
+{t:"Số đếm",q:"There are two ___ people in the hall.",o:["hundred","hundreds","hundred of","hundreds of"],a:0,w:"Sau số đếm không thêm -s: two hundred. (Có hai trăm người trong hội trường.)"}
+];
+
+var ORDER=[
+["Have you done the laundry yet?","Bạn đã giặt đồ chưa?"],
+["I've just seen her at the bus stop.","Tôi vừa nhìn thấy cô ấy ở trạm xe buýt."],
+["She has already cleaned her room.","Cô ấy đã dọn phòng rồi."],
+["He isn't as tall as his brother.","Anh ấy không cao bằng anh trai."],
+["This city is noisier than my town.","Thành phố này ồn ào hơn thị trấn của tôi."],
+["It's the most beautiful city I've ever been to.","Đó là thành phố đẹp nhất tôi từng đến."],
+["There are too many people here.","Ở đây có quá nhiều người."],
+["I don't have enough time to cook.","Tôi không có đủ thời gian để nấu ăn."],
+["How much water do you drink every day?","Mỗi ngày bạn uống bao nhiêu nước?"],
+["I'm bored because the film is boring.","Tôi thấy chán vì bộ phim nhàm chán."],
+["Would you like something to drink?","Bạn muốn uống gì không?"],
+["I didn't do anything yesterday.","Hôm qua tôi không làm gì cả."],
+["It's somewhere where you can see paintings.","Đó là nơi bạn có thể xem tranh."],
+["She works more efficiently than her colleagues.","Cô ấy làm việc hiệu quả hơn đồng nghiệp."],
+["Could you take out the rubbish, please?","Bạn đổ rác giúp tôi được không?"],
+["We had a weekend away in Da Lat.","Chúng tôi đã đi chơi cuối tuần ở Đà Lạt."],
+["I'll pay by credit card.","Tôi sẽ trả bằng thẻ tín dụng."],
+["He has just gone to the shop.","Anh ấy vừa đi cửa hàng (chưa về)."]
+];
+
+/* sai, [đúng, nhiễu 1, nhiễu 2], giải thích */
+var FIX=[
+["She has layed the table.",["She has laid the table.","She has lay the table.","She had layed the table."],"lay – laid – laid, không viết layed."],
+["I didn't do nothing yesterday.",["I didn't do anything yesterday.","I didn't did anything yesterday.","I don't did nothing yesterday."],"Không dùng phủ định kép: didn't + anything."],
+["He is more taller than me.",["He is taller than me.","He is more taller that me.","He is tallest than me."],"Tính từ ngắn chỉ thêm -er, không thêm more."],
+["There are too much people.",["There are too many people.","There is too many people.","There are too much peoples."],"people đếm được số nhiều: too many."],
+["I'm very boring in the lesson.",["I'm very bored in the lesson.","I'm very bore in the lesson.","I'm very boringly in the lesson."],"Cảm giác của người dùng -ed: bored."],
+["I don't have time enough.",["I don't have enough time.","I don't have enough of time.","I haven't enough times."],"enough đứng trước danh từ."],
+["It's the most cleanest city.",["It's the cleanest city.","It's most cleanest city.","It's the cleaner city."],"Không dùng most với tính từ đã thêm -est."],
+["I have been to Hoi An last year.",["I went to Hoi An last year.","I have went to Hoi An last year.","I was go to Hoi An last year."],"Có mốc thời gian đã qua (last year) dùng quá khứ đơn."],
+["I haven't finished the report already.",["I haven't finished the report yet.","I haven't finished already the report.","I not finished the report yet."],"Câu phủ định dùng yet, không dùng already."],
+["He drives more careful than his brother.",["He drives more carefully than his brother.","He drives carefuller than his brother.","He drives most carefully than his brother."],"Bổ nghĩa động từ drives dùng trạng từ carefully."],
+["She works as hard than her boss.",["She works as hard as her boss.","She works as harder as her boss.","She works so hard than her boss."],"So sánh bằng: as ... as."],
+["How many water do you drink?",["How much water do you drink?","How many waters do you drink?","How much waters do you drink?"],"water không đếm được: how much."],
+["Where's Tom? He has been to the shop.",["Where's Tom? He has gone to the shop.","Where's Tom? He have gone to the shop.","Where's Tom? He has go to the shop."],"Tom chưa về nên dùng has gone to."],
+["He have finished his homework.",["He has finished his homework.","He haves finished his homework.","He has finish his homework."],"he, she, it + has."],
+["I'm waiting the bus.",["I'm waiting for the bus.","I'm waiting to the bus.","I'm wait for the bus."],"wait for."],
+["I'll pay on credit card.",["I'll pay by credit card.","I'll pay in credit card.","I'll pay with on credit card."],"pay by (credit) card."],
+["Fold your clothings.",["Fold your clothes.","Fold your clothing.","Fold your clothes'."],"clothes là số nhiều thông dụng, không có clothings."],
+["She wore a hat and buyed a bag.",["She wore a hat and bought a bag.","She wear a hat and bought a bag.","She wore a hat and buyes a bag."],"buy – bought – bought."]
+];
+
+
+/* ===== Tiện ích ===== */
+var $=function(id){return document.getElementById(id)};
+var store={
+  get:function(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+};
+function jget(k,d){try{return JSON.parse(store.get(k,''))||d}catch(e){return d}}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function norm(s){return String(s).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim()}
+function variants(w){
+  var out=[];
+  w.split(/\s*\/\s*/).forEach(function(p){
+    var a=p.replace(/\(.*?\)/g,'').trim(), b=p.replace(/[()]/g,'').trim();
+    if(a)out.push(norm(a)); if(b)out.push(norm(b));
+  });
+  return out;
+}
+var ICON_PLAY='<svg class="i" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+
+/* ===== Giọng đọc (dùng chung cài đặt với trang Shadowing) ===== */
+var voices=[],voice=null;
+function vscore(v){
+  var s=0,n=(v.name||'').toLowerCase(),l=(v.lang||'').replace('_','-');
+  if(/^en-sg/i.test(l))s+=100;else if(/^en-gb/i.test(l))s+=50;else if(/^en/i.test(l))s+=10;else return -1;
+  if(/luna/.test(n))s+=8; if(/natural|online/.test(n))s+=4;
+  if(/sonia|libby|hazel|susan|maisie|serena|kate|martha|female/.test(n))s+=3;
+  return s;
+}
+function loadVoices(){
+  var all=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
+  voices=all.filter(function(v){return vscore(v)>=0}).sort(function(a,b){return vscore(b)-vscore(a)});
+  var saved=store.get('shadow.voice',''),idx=0;
+  if(saved){var k=voices.findIndex(function(v){return v.name+'|'+v.lang===saved});if(k>=0)idx=k}
+  voice=voices[idx]||null;
+  var sel=$('voice');
+  if(sel){sel.innerHTML='';voices.forEach(function(v){var o=document.createElement('option');o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});if(voice)sel.selectedIndex=idx;voiceStatus()}
+}
+function voiceStatus(){
+  var st=$('vstatus'); if(!st)return; st.className='status';
+  if(!window.speechSynthesis){st.className='status warn';st.textContent='Trình duyệt này không hỗ trợ đọc giọng nói.';return}
+  if(!voices.length){st.className='status warn';st.textContent='Chưa thấy giọng tiếng Anh trên thiết bị. Thử mở bằng Microsoft Edge trên Windows.';return}
+  if(/^en[-_]sg/i.test(voice.lang))st.textContent='Đang dùng giọng Singapore: '+voice.name+'.';
+  else{st.className='status warn';st.textContent='Chưa có giọng Singapore trên thiết bị này. Đang dùng: '+voice.name+' ('+voice.lang+').'}
+}
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,600)}
+var rate=parseFloat(store.get('shadow.rate','0.8'))||0.8;
+function say(text,r){
+  if(!window.speechSynthesis)return;
+  try{speechSynthesis.cancel()}catch(e){}
+  var u=new SpeechSynthesisUtterance(text);
+  if(voice){u.voice=voice;u.lang=voice.lang}else u.lang='en-GB';
+  u.rate=r||rate; speechSynthesis.speak(u);
+}
+
+/* ===== Điểm, thống kê, từ hay sai ===== */
+var STATS=jget('game.stats',{});      /* từ -> [đúng, sai] */
+var BEST=jget('game.best',{});        /* game -> điểm cao nhất */
+function saveStats(){store.set('game.stats',JSON.stringify(STATS))}
+function rec(key,ok){if(!key)return;var s=STATS[key]||[0,0];s[ok?0:1]++;STATS[key]=s;saveStats()}
+function weight(key){var s=STATS[key];if(!s)return 1.5;return Math.max(.4,Math.min(8,1+2*s[1]-.5*s[0]))}
+function weakWords(){return VOCAB.filter(function(v){var s=STATS[v.w];return s&&s[1]>0&&s[1]>=s[0]})}
+function pickWeighted(pool,n){
+  var items=pool.slice(),out=[];
+  while(out.length<n&&items.length){
+    var tot=items.reduce(function(a,v){return a+weight(v.w)},0),r=Math.random()*tot,k=0;
+    for(;k<items.length;k++){r-=weight(items[k].w);if(r<=0)break}
+    if(k>=items.length)k=items.length-1;
+    out.push(items.splice(k,1)[0]);
+  }
+  return out;
+}
+var G={filter:store.get('game.filter','all'),weak:false};
+function pool(){
+  var p=VOCAB.filter(function(v){return G.filter==='all'||v.g===G.filter});
+  if(G.weak){var w=weakWords().filter(function(v){return G.filter==='all'||v.g===G.filter});if(w.length>=5)p=w}
+  return p;
+}
+
+/* ===== Bài điền từ: tìm chỗ trống ===== */
+function blankify(v){
+  var cands=v.w.split(/\s*\/\s*/);
+  for(var i=0;i<cands.length;i++){
+    var c=cands[i].replace(/\(.*?\)/g,'').trim(); if(!c)continue;
+    var re=new RegExp('\\b'+c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:s|es|ed|d|ing)?\\b','i');
+    var m=v.ex.match(re);
+    if(m)return {before:v.ex.slice(0,m.index),after:v.ex.slice(m.index+m[0].length),hit:m[0]};
+  }
+  return null;
+}
+
+/* ===== Danh sách game ===== */
+var GAMES=[
+ {id:'flash',kind:'v',name:'Flashcard',desc:'Lật thẻ: từ, phiên âm, nghĩa, ví dụ, có nút nghe.'},
+ {id:'match',kind:'v',name:'Nối từ',desc:'Nối từ tiếng Anh với nghĩa tiếng Việt.'},
+ {id:'fill',kind:'v',name:'Điền từ',desc:'Điền từ vào chỗ trống trong câu ví dụ.'},
+ {id:'listen',kind:'v',name:'Nghe và gõ',desc:'Nghe một từ rồi gõ lại đúng chính tả.'},
+ {id:'speak',kind:'v',name:'Nói từ mới',desc:'Đọc to từ trên màn hình, máy chấm đúng hay sai.'},
+ {id:'mcq',kind:'g',name:'Chọn đáp án đúng',desc:'Hiện tại hoàn thành, so sánh, too/enough, -ed/-ing...'},
+ {id:'order',kind:'g',name:'Sắp xếp câu',desc:'Chạm các từ để ghép thành câu đúng.'},
+ {id:'fix',kind:'g',name:'Sửa câu sai',desc:'Tìm câu đã sửa đúng cho một câu sai.'}
+];
+function gameById(id){return GAMES.filter(function(g){return g.id===id})[0]}
+
+/* ===== Trang chủ ===== */
+function home(){
+  R=null;
+  var groups={};VOCAB.forEach(function(v){groups[v.g]=(groups[v.g]||0)+1});
+  var gnames=Object.keys(groups);
+  var seen=Object.keys(STATS).length,weak=weakWords().length;
+  var h='<header><h1>Game Basic C</h1><p class="sub">Luyện từ vựng và ngữ pháp từ các bài Lesson 1–9. Mỗi lượt 10 câu, có điểm, chuỗi đúng và 3 mạng.</p></header>';
+  h+='<div class="stats"><span>Số từ: <b>'+VOCAB.length+'</b></span><span>Đã luyện: <b>'+seen+'</b></span><span>Từ hay sai: <b>'+weak+'</b></span></div>';
+  h+='<section class="card"><div class="row"><div class="field"><label class="lbl" for="grp">Nhóm từ vựng</label><select id="grp"><option value="all">Tất cả ('+VOCAB.length+' từ)</option>';
+  gnames.forEach(function(g){h+='<option value="'+esc(g)+'"'+(G.filter===g?' selected':'')+'>'+esc(g)+' ('+groups[g]+')</option>'});
+  h+='</select></div><div class="checks field"><label><input id="weakOnly" type="checkbox"'+(G.weak?' checked':'')+(weak<5?' disabled':'')+'> Ưu tiên từ hay sai'+(weak<5?' (cần ít nhất 5 từ sai)':'')+'</label></div></div></section>';
+  ['v','g'].forEach(function(k){
+    h+='<section class="sect"><h2>'+(k==='v'?'Từ vựng':'Ngữ pháp')+'</h2><div class="grid">';
+    GAMES.filter(function(g){return g.kind===k}).forEach(function(g){
+      h+='<button class="gcard" type="button" data-game="'+g.id+'"><strong>'+g.name+'</strong><span>'+g.desc+'</span><em>'+(BEST[g.id]?'Điểm cao nhất: '+BEST[g.id]:'Chưa chơi')+'</em></button>';
+    });
+    h+='</div></section>';
+  });
+  h+='<details class="card"><summary>Giọng đọc và tốc độ</summary><div class="row" style="margin-top:10px"><div class="field"><label class="lbl" for="voice">Giọng đọc</label><select id="voice"></select></div><div class="field"><label class="lbl" for="rate">Tốc độ: <span id="rv">'+rate.toFixed(2)+'</span></label><input id="rate" type="range" min="0.5" max="1.1" step="0.05" value="'+rate+'"></div></div><div class="status" id="vstatus" style="margin-top:10px" role="status"></div><div class="row" style="margin-top:10px"><button class="btn" id="testv" type="button">'+ICON_PLAY+'Nghe thử</button></div></details>';
+  h+='<p class="sub" style="margin-top:20px"><a class="link" href="./index.html">Sang trang luyện nghe và nhại lại (Shadowing)</a></p>';
+  h+='<p class="sub" style="margin-top:8px"><button class="btn ghost" id="resetStats" type="button">Xóa điểm và thống kê</button></p>';
+  $('app').innerHTML=h;
+  $('grp').onchange=function(){G.filter=this.value;store.set('game.filter',G.filter)};
+  var wo=$('weakOnly');wo.onchange=function(){G.weak=this.checked};
+  document.querySelectorAll('[data-game]').forEach(function(b){b.onclick=function(){start(b.dataset.game)}});
+  $('voice').onchange=function(){var v=voices[this.selectedIndex];if(v){voice=v;store.set('shadow.voice',v.name+'|'+v.lang);voiceStatus()}};
+  $('rate').oninput=function(){rate=parseFloat(this.value);$('rv').textContent=rate.toFixed(2);store.set('shadow.rate',rate)};
+  $('testv').onclick=function(){say('Hello! Let us practise English together.')};
+  var rs=$('resetStats');rs.onclick=function(){if(rs.dataset.sure){STATS={};BEST={};saveStats();store.set('game.best','{}');home()}else{rs.dataset.sure=1;rs.textContent='Bấm lần nữa để xác nhận xóa'}};
+  loadVoices();
+}
+
+/* ===== Vòng chơi ===== */
+var R=null;
+function start(id){
+  var g=gameById(id),p=pool(),qs=[];
+  if(g.kind==='v'&&p.length<6){p=VOCAB.slice()}
+  if(id==='flash')qs=pickWeighted(p,15);
+  else if(id==='match'){var w=pickWeighted(p,10);qs=[w.slice(0,5),w.slice(5,10)].map(function(b){return {pairs:b,right:shuffle(b)}})}
+  else if(id==='fill'){qs=pickWeighted(p.filter(function(v){return blankify(v)}),10);if(qs.length<10)qs=pickWeighted(VOCAB.filter(function(v){return blankify(v)}),10)}
+  else if(id==='listen'||id==='speak')qs=pickWeighted(p,10);
+  else if(id==='mcq')qs=shuffle(MCQ).slice(0,10);
+  else if(id==='order')qs=shuffle(ORDER).slice(0,10);
+  else if(id==='fix')qs=shuffle(FIX).slice(0,10);
+  R={id:id,g:g,qs:qs,i:0,score:0,streak:0,lives:3,ok:0,bad:0,wrong:[],noLives:id==='flash',locked:false,maxStreak:0};
+  draw();
+}
+function award(){R.streak++;if(R.streak>R.maxStreak)R.maxStreak=R.streak;var p=10+Math.min(10,Math.max(0,R.streak-1)*2);R.score+=p;R.ok++;return p}
+function miss(item){R.streak=0;R.bad++;if(!R.noLives)R.lives--;if(item)R.wrong.push(item)}
+function hud(){
+  var tot=R.qs.length,n=Math.min(R.i+1,tot);
+  var lv=R.noLives?'':'<span class="m">Mạng <span class="lives">'+'●'.repeat(Math.max(0,R.lives))+'<span style="color:var(--line)">'+'●'.repeat(Math.max(0,3-R.lives))+'</span></span></span>';
+  return '<div class="hud"><button class="btn ghost" id="quit" type="button">Thoát</button><span class="m">'+R.g.name+' · Câu <b>'+n+'/'+tot+'</b></span><span class="m">Điểm <b id="sc">'+R.score+'</b></span><span class="m">Chuỗi <b>'+R.streak+'</b></span>'+lv+'</div><div class="prog" aria-hidden="true"><i style="width:'+(R.i/tot*100)+'%"></i></div>';
+}
+function draw(){
+  if(!R)return;
+  if(R.i>=R.qs.length||(!R.noLives&&R.lives<=0)){return end()}
+  R.locked=false; R.cur={};
+  $('app').innerHTML=hud()+'<div class="q" id="q"></div><div id="fb"></div>';
+  $('quit').onclick=function(){try{speechSynthesis.cancel()}catch(e){};home()};
+  var q=R.qs[R.i],f={flash:dFlash,match:dMatch,fill:dFill,listen:dListen,speak:dSpeak,mcq:dMcq,order:dOrder,fix:dFix}[R.id];
+  f(q,$('q'));
+}
+function next(){R.i++;draw()}
+function showFb(ok,title,html,extra){
+  R.locked=true;
+  var last=(R.i+1>=R.qs.length)||(!R.noLives&&R.lives<=0);
+  $('fb').innerHTML='<div class="fb '+(ok?'ok':'bad')+'"><h3>'+esc(title)+'</h3>'+html+'<div class="acts">'+(extra||'')+'<button class="btn primary" id="nx" type="button">'+(last?'Xem kết quả':'Câu tiếp')+'</button></div></div>';
+  $('nx').onclick=next;$('nx').focus&&$('nx').focus({preventScroll:true});
+  $('sc')&&($('sc').textContent=R.score);
+  $('fb').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function vocabInfo(v){
+  return '<p><b>'+esc(v.w)+'</b> <span class="ipa">'+esc(v.ipa)+'</span> = '+esc(v.vi)+'</p>'+(v.ex?'<p>'+esc(v.ex)+'</p><p class="vi">'+esc(v.exvi)+'</p>':'');
+}
+function listenBtn(text){return '<button class="btn" data-say="'+esc(text)+'" type="button">'+ICON_PLAY+'Nghe</button>'}
+function bindSay(){document.querySelectorAll('[data-say]').forEach(function(b){b.onclick=function(){say(b.dataset.say)}})}
+
+/* ----- Flashcard ----- */
+function dFlash(v,el){
+  var flipped=false;
+  function face(){
+    el.innerHTML='<div class="qtitle">Lật thẻ rồi tự chấm</div><button class="flip" id="card" type="button">'+(flipped?
+      '<div class="back"><div class="big">'+esc(v.w)+'</div><div class="ipa">'+esc(v.ipa)+' · '+esc(v.t)+'</div><div><b>'+esc(v.vi)+'</b></div>'+(v.ex?'<div>'+esc(v.ex)+'</div><div class="vi">'+esc(v.exvi)+'</div>':'')+'</div>':
+      '<div><div class="big">'+esc(v.w)+'</div><div class="ipa">'+esc(v.ipa)+'</div><div class="vi">Chạm để xem nghĩa</div></div>')+'</button>'+
+      '<div class="row" style="margin-top:12px">'+listenBtn(v.w)+(flipped?'<button class="btn" id="no" type="button">Chưa nhớ</button><button class="btn primary" id="yes" type="button">Đã nhớ</button>':'<button class="btn" id="fl" type="button">Lật thẻ</button>')+'</div>';
+    bindSay();
+    $('card').onclick=function(){if(!flipped){flipped=true;face()}};
+    if($('fl'))$('fl').onclick=function(){flipped=true;face()};
+    if($('yes')){
+      $('yes').onclick=function(){award();rec(v.w,true);R.i++;draw()};
+      $('no').onclick=function(){miss(v);rec(v.w,false);R.i++;draw()};
+    }
+  }
+  face(); say(v.w);
+}
+
+/* ----- Nối từ ----- */
+function dMatch(b,el){
+  var selL=null,done={};
+  function render(){
+    var h='<div class="qtitle">Chạm một từ tiếng Anh, rồi chạm nghĩa tương ứng</div><div class="two"><div class="mcol">';
+    b.pairs.forEach(function(v,i){h+='<button class="mbtn'+(done[v.w]?' done':'')+(selL===i?' sel':'')+'" data-l="'+i+'" type="button">'+esc(v.w)+'</button>'});
+    h+='</div><div class="mcol">';
+    b.right.forEach(function(v,i){h+='<button class="mbtn'+(done[v.w]?' done':'')+'" data-r="'+i+'" type="button">'+esc(v.vi)+'</button>'});
+    h+='</div></div>';
+    el.innerHTML=h;
+    el.querySelectorAll('[data-l]').forEach(function(x){x.onclick=function(){var i=+x.dataset.l;if(done[b.pairs[i].w]||R.locked)return;selL=i;say(b.pairs[i].w);render()}});
+    el.querySelectorAll('[data-r]').forEach(function(x){x.onclick=function(){
+      if(selL===null||R.locked)return;
+      var r=b.right[+x.dataset.r],l=b.pairs[selL];if(done[r.w])return;
+      if(r===l){done[l.w]=1;award();rec(l.w,true);selL=null;$('sc').textContent=R.score;
+        if(Object.keys(done).length===b.pairs.length){showFb(true,'Nối đúng cả 5 cặp','<p class="vi">Điểm hiện tại: '+R.score+'</p>')}else render();
+      }else{
+        miss(l);rec(l.w,false);x.classList.add('wrong','shake');var li=el.querySelector('[data-l="'+selL+'"]');li&&li.classList.add('shake');selL=null;
+        setTimeout(function(){if(!R||R.locked)return;if(!R.noLives&&R.lives<=0)return draw();render()},350);
+      }
+    }});
+  }
+  render();
+}
+
+/* ----- Điền từ ----- */
+function dFill(v,el){
+  var bl=blankify(v),all=VOCAB.filter(function(x){return x!==v&&x.w.indexOf('/')<0&&!/\s/.test(x.w)===!/\s/.test(v.w)});
+  var same=all.filter(function(x){return x.g===v.g}),src=same.length>=3?same:all;
+  var opts=shuffle([v].concat(shuffle(src).slice(0,3)));
+  var h='<div class="qtitle">Chọn từ hoặc cụm từ phù hợp (có thể cần đổi dạng)</div><div class="sent">'+esc(bl.before)+'<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>'+esc(bl.after)+'</div><div class="vi">'+esc(v.exvi)+'</div><div class="opts">';
+  opts.forEach(function(o,i){h+='<button class="opt" data-i="'+i+'" type="button">'+esc(o.w)+'</button>'});
+  el.innerHTML=h+'</div>';
+  el.querySelectorAll('.opt').forEach(function(b){b.onclick=function(){
+    if(R.locked)return;var o=opts[+b.dataset.i],ok=o===v;
+    el.querySelectorAll('.opt').forEach(function(x,i){x.disabled=true;if(opts[i]===v)x.classList.add('ok')});
+    if(!ok)b.classList.add('bad');
+    var p=0;if(ok){p=award()}else miss(v);rec(v.w,ok);
+    showFb(ok,ok?'Đúng, +'+p+' điểm':'Chưa đúng','<p>'+esc(v.ex)+'</p><p class="vi">'+esc(v.exvi)+'</p><p><b>'+esc(v.w)+'</b> <span class="ipa">'+esc(v.ipa)+'</span> = '+esc(v.vi)+'</p>',listenBtn(v.ex));bindSay();
+  }});
+}
+
+/* ----- Nghe và gõ ----- */
+function dListen(v,el){
+  el.innerHTML='<div class="qtitle">Nghe rồi gõ lại từ hoặc cụm từ</div><div class="row">'+listenBtn(v.w)+'<button class="btn" id="slow" type="button">'+ICON_PLAY+'Nghe chậm</button><button class="btn ghost" id="hint" type="button">Gợi ý nghĩa</button></div><div class="vi" id="hv" hidden>'+esc(v.vi)+'</div><div style="margin-top:12px"><label class="lbl" for="ans">Câu trả lời</label><input id="ans" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="row" style="margin-top:10px"><button class="btn primary" id="chk" type="button">Kiểm tra</button></div>';
+  bindSay();
+  $('slow').onclick=function(){say(v.w,Math.max(.5,rate*.6))};
+  $('hint').onclick=function(){$('hv').hidden=false};
+  function check(){
+    if(R.locked)return;var a=norm($('ans').value);if(!a)return;
+    var ok=variants(v.w).indexOf(a)>=0;
+    $('ans').disabled=true;$('chk').disabled=true;
+    var p=0;if(ok)p=award();else miss(v);rec(v.w,ok);
+    showFb(ok,ok?'Đúng, +'+p+' điểm':'Chưa đúng. Đáp án: '+v.w,vocabInfo(v),listenBtn(v.w));bindSay();
+  }
+  $('chk').onclick=check;$('ans').onkeydown=function(e){if(e.key==='Enter')check()};
+  setTimeout(function(){say(v.w);$('ans')&&$('ans').focus({preventScroll:true})},250);
+}
+
+/* ----- Nói từ mới ----- */
+function dSpeak(v,el){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  el.innerHTML='<div class="qtitle">Đọc to từ này</div><div class="big">'+esc(v.w)+'</div><div class="ipa">'+esc(v.ipa)+' · '+esc(v.t)+'</div><div class="vi">'+esc(v.vi)+'</div><div class="row" style="margin-top:12px">'+listenBtn(v.w)+(SR?'<button class="btn primary" id="mic" type="button">Bấm để nói</button>':'')+'</div><div class="status" id="heard" style="margin-top:12px" role="status">'+(SR?'Bấm nút rồi đọc to từ trên màn hình.':'Trình duyệt này chưa hỗ trợ nhận giọng nói. Anh tự nghe mẫu, nói theo, rồi tự chấm.')+'</div>'+(SR?'':'<div class="row" style="margin-top:10px"><button class="btn" id="no" type="button">Chưa đúng</button><button class="btn primary" id="yes" type="button">Em nói đúng</button></div>');
+  bindSay();
+  function grade(ok,heard){
+    if(R.locked)return;var p=0;if(ok)p=award();else miss(v);rec(v.w,ok);
+    showFb(ok,ok?'Đúng, +'+p+' điểm':'Chưa đúng',(heard?'<p class="vi">Máy nghe được: '+esc(heard)+'</p>':'')+vocabInfo(v),listenBtn(v.w));bindSay();
+  }
+  if(!SR){$('yes').onclick=function(){grade(true)};$('no').onclick=function(){grade(false)};return}
+  $('mic').onclick=function(){
+    var rec1=new SR();rec1.lang=(voice&&/^en/i.test(voice.lang))?voice.lang:'en-GB';rec1.maxAlternatives=5;rec1.interimResults=false;
+    $('heard').textContent='Đang nghe...';$('mic').disabled=true;
+    rec1.onresult=function(e){
+      var alts=[];for(var i=0;i<e.results[0].length;i++)alts.push(e.results[0][i].transcript);
+      var target=variants(v.w),ok=alts.some(function(t){var n=norm(t);return target.some(function(w){
+        if(n===w)return true;var wt=w.split(' '),nt=n.split(' ');
+        return wt.filter(function(x){return nt.indexOf(x)>=0}).length>=Math.ceil(wt.length*.75)})});
+      grade(ok,alts[0]);
+    };
+    rec1.onerror=function(e){$('mic').disabled=false;$('heard').className='status warn';$('heard').textContent='Không nghe được ('+(e.error||'lỗi')+'). Thử lại, hoặc cho phép micro cho trang này.'};
+    rec1.onend=function(){if(!R.locked)$('mic').disabled=false};
+    try{rec1.start()}catch(err){$('mic').disabled=false}
+  };
+}
+
+/* ----- Ngữ pháp: chọn đáp án ----- */
+function dMcq(q,el){
+  var idx=shuffle(q.o.map(function(_,i){return i}));
+  var h='<div class="qtitle">'+esc(q.t)+'</div><div class="sent">'+esc(q.q).replace('___','<span class="blank">&nbsp;&nbsp;&nbsp;&nbsp;</span>')+'</div><div class="opts">';
+  idx.forEach(function(i){h+='<button class="opt" data-i="'+i+'" type="button">'+esc(q.o[i])+'</button>'});
+  el.innerHTML=h+'</div>';
+  el.querySelectorAll('.opt').forEach(function(b){b.onclick=function(){
+    if(R.locked)return;var i=+b.dataset.i,ok=i===q.a;
+    el.querySelectorAll('.opt').forEach(function(x){x.disabled=true;if(+x.dataset.i===q.a)x.classList.add('ok')});
+    if(!ok)b.classList.add('bad');
+    var p=0;if(ok)p=award();else miss({gram:q.q.replace('___','['+q.o[q.a]+']'),why:q.w});
+    var full=q.q.replace('___',q.o[q.a]);
+    showFb(ok,ok?'Đúng, +'+p+' điểm':'Chưa đúng. Đáp án: '+q.o[q.a],'<p>'+esc(full)+'</p><p class="vi">'+esc(q.w)+'</p>',listenBtn(full));bindSay();
+  }});
+}
+
+/* ----- Ngữ pháp: sắp xếp câu ----- */
+function dOrder(q,el){
+  var words=q[0].split(' '),pool=shuffle(words.map(function(w,i){return {w:w,i:i}})),ans=[];
+  function render(){
+    var h='<div class="qtitle">Chạm các từ theo đúng thứ tự</div><div class="vi" style="margin:0 0 8px">'+esc(q[1])+'</div><div class="ans" id="ans">';
+    ans.forEach(function(t,k){h+='<button class="tok" data-a="'+k+'" type="button">'+esc(t.w)+'</button>'});
+    h+='</div><div class="pool" id="pool">';
+    pool.forEach(function(t,k){h+='<button class="tok" data-p="'+k+'" type="button">'+esc(t.w)+'</button>'});
+    h+='</div><div class="row" style="margin-top:10px"><button class="btn primary" id="chk" type="button"'+(pool.length?' disabled':'')+'>Kiểm tra</button><button class="btn ghost" id="clr" type="button">Làm lại</button></div>';
+    el.innerHTML=h;
+    el.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){if(R.locked)return;ans.push(pool.splice(+b.dataset.p,1)[0]);render()}});
+    el.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){if(R.locked)return;pool.push(ans.splice(+b.dataset.a,1)[0]);render()}});
+    $('clr').onclick=function(){if(R.locked)return;pool=shuffle(pool.concat(ans));ans=[];render()};
+    $('chk').onclick=function(){
+      if(R.locked)return;var got=ans.map(function(t){return t.w}).join(' '),ok=got===q[0];
+      var p=0;if(ok)p=award();else miss({gram:q[0],why:'Bạn xếp: '+got});
+      showFb(ok,ok?'Đúng, +'+p+' điểm':'Chưa đúng','<p><b>'+esc(q[0])+'</b></p><p class="vi">'+esc(q[1])+'</p>'+(ok?'':'<p class="vi">Bạn xếp: '+esc(got)+'</p>'),listenBtn(q[0]));bindSay();
+      el.querySelectorAll('.tok').forEach(function(b){b.disabled=true});$('chk').disabled=true;$('clr').disabled=true;
+    };
+  }
+  render();
+}
+
+/* ----- Ngữ pháp: sửa câu sai ----- */
+function dFix(q,el){
+  var opts=shuffle(q[1].map(function(s,i){return {s:s,ok:i===0}}));
+  var h='<div class="qtitle">Câu này có lỗi. Chọn câu đã sửa đúng</div><div class="sent" style="color:var(--bad)">'+esc(q[0])+'</div><div class="opts">';
+  opts.forEach(function(o,i){h+='<button class="opt" data-i="'+i+'" type="button">'+esc(o.s)+'</button>'});
+  el.innerHTML=h+'</div>';
+  el.querySelectorAll('.opt').forEach(function(b){b.onclick=function(){
+    if(R.locked)return;var ok=opts[+b.dataset.i].ok;
+    el.querySelectorAll('.opt').forEach(function(x,i){x.disabled=true;if(opts[i].ok)x.classList.add('ok')});
+    if(!ok)b.classList.add('bad');
+    var p=0;if(ok)p=award();else miss({gram:q[0]+' → '+q[1][0],why:q[2]});
+    showFb(ok,ok?'Đúng, +'+p+' điểm':'Chưa đúng','<p><b>'+esc(q[1][0])+'</b></p><p class="vi">'+esc(q[2])+'</p>',listenBtn(q[1][0]));bindSay();
+  }});
+}
+
+/* ----- Kết quả ----- */
+function end(){
+  var tot=R.ok+R.bad,pct=tot?Math.round(R.ok/tot*100):0,newBest=R.score>(BEST[R.id]||0)&&R.score>0;
+  if(newBest){BEST[R.id]=R.score;store.set('game.best',JSON.stringify(BEST))}
+  var died=!R.noLives&&R.lives<=0;
+  var h='<div class="card sum"><div class="qtitle">'+R.g.name+(died?' · hết mạng':' · hoàn thành')+'</div><div class="score">'+R.score+'</div><div class="vi">'+R.ok+' đúng, '+R.bad+' sai ('+pct+'%) · chuỗi dài nhất '+R.maxStreak+'</div>'+(newBest?'<div class="badge">Điểm cao mới</div>':'')+'<div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" id="again" type="button">Chơi lại</button><button class="btn" id="hm" type="button">Về trang chủ</button></div></div>';
+  if(R.wrong.length){
+    h+='<div class="sect"><h2>Cần ôn lại</h2><ul class="wlist">';
+    R.wrong.forEach(function(w){
+      if(w.gram)h+='<li><b>'+esc(w.gram)+'</b><div class="vi">'+esc(w.why)+'</div></li>';
+      else if(w.pairs)h+='';
+      else h+='<li><b>'+esc(w.w)+'</b> <span class="ipa">'+esc(w.ipa||'')+'</span> = '+esc(w.vi)+(w.ex?'<div class="vi">'+esc(w.ex)+'</div>':'')+'</li>';
+    });
+    h+='</ul></div>';
+  }
+  $('app').innerHTML=h;
+  $('again').onclick=function(){start(R.id)};$('hm').onclick=home;
+  window.scrollTo(0,0);
+}
+
+home();
+window.addEventListener('pagehide',function(){try{speechSynthesis.cancel()}catch(e){}});
+</script>
+
+</body>
+</html>
