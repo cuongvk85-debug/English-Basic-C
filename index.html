@@ -386,13 +386,13 @@ function loadVoices(){
   updateStatus();
 }
 function updateStatus(){
-  var st=$('status'); st.className='status';
+  var st=$('status'); st.className='status'; st.hidden=false;
   if(!window.speechSynthesis){st.className='status warn';st.textContent='Trình duyệt này không hỗ trợ đọc giọng nói. Anh mở bằng Edge hoặc Chrome nhé.';return}
   if(!voices.length){st.className='status warn';st.textContent='Chưa thấy giọng tiếng Anh nào trên thiết bị. Anh thử mở bằng Microsoft Edge trên Windows.';return}
   var sg=voices.some(function(v){return /^en[-_]sg/i.test(v.lang)});
   if(/^en[-_]sg/i.test(voice.lang)){st.textContent='Đang dùng giọng Singapore: '+voice.name+'.'}
   else if(sg){st.textContent='Thiết bị có giọng Singapore, anh chọn trong danh sách giọng đọc. Đang dùng: '+voice.name+' ('+voice.lang+').'}
-  else{st.className='status warn';st.textContent='Thiết bị này chưa có giọng Singapore. Đang dùng: '+voice.name+' ('+voice.lang+'). Mở trang bằng Microsoft Edge trên Windows để có giọng Singapore.'}
+  else{st.hidden=true}
 }
 $('voice').addEventListener('change',function(){
   var v=voices[this.selectedIndex]; if(v){voice=v;store.set('voice',v.name+'|'+v.lang);updateStatus()}

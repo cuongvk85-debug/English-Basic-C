@@ -283,11 +283,11 @@ function loadVoices(){
   if(sel){sel.innerHTML='';voices.forEach(function(v){var o=document.createElement('option');o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});if(voice)sel.selectedIndex=idx;voiceStatus()}
 }
 function voiceStatus(){
-  var st=$('vstatus'); if(!st)return; st.className='status';
+  var st=$('vstatus'); if(!st)return; st.className='status'; st.hidden=false;
   if(!window.speechSynthesis){st.className='status warn';st.textContent='Trình duyệt này không hỗ trợ đọc giọng nói.';return}
   if(!voices.length){st.className='status warn';st.textContent='Chưa thấy giọng tiếng Anh trên thiết bị. Thử mở bằng Microsoft Edge trên Windows.';return}
   if(/^en[-_]sg/i.test(voice.lang))st.textContent='Đang dùng giọng Singapore: '+voice.name+'.';
-  else{st.className='status warn';st.textContent='Chưa có giọng Singapore trên thiết bị này. Đang dùng: '+voice.name+' ('+voice.lang+').'}
+  else{st.hidden=true}
 }
 if(window.speechSynthesis){speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,600)}
 var rate=parseFloat(store.get('shadow.rate','0.8'))||0.8;
