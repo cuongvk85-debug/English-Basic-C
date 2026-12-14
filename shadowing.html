@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shadowing Basic C</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one column. Header, settings card, sticky play bar, lesson chips, lesson card with line-by-line player.
+   Palette: cool paper (bg/surface), ink, teal accent for speaker A, indigo for speaker B, amber for new words. */
+:root{
+  --bg:#f2f5f7; --surface:#ffffff; --ink:#14222c; --muted:#586a77; --line:#d6e0e6;
+  --accent:#0b6b63; --accent-ink:#ffffff; --accent-soft:#dff1ee;
+  --b:#4150c8; --b-soft:#e6e9fb;
+  --new:#fbe3a4; --new-ink:#4a3600;
+  --warn:#8a4b00; --warn-soft:#fdf0dc;
+  --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e161c; --surface:#16212a; --ink:#e6eef2; --muted:#9aabb7; --line:#2a3945;
+    --accent:#4cc2b4; --accent-ink:#04201c; --accent-soft:#143b38;
+    --b:#9ca8ff; --b-soft:#232b57;
+    --new:#5a4510; --new-ink:#ffe9b0;
+    --warn:#f0b36a; --warn-soft:#3a2a10;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e161c; --surface:#16212a; --ink:#e6eef2; --muted:#9aabb7; --line:#2a3945;
+  --accent:#4cc2b4; --accent-ink:#04201c; --accent-soft:#143b38;
+  --b:#9ca8ff; --b-soft:#232b57;
+  --new:#5a4510; --new-ink:#ffe9b0;
+  --warn:#f0b36a; --warn-soft:#3a2a10;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:820px;margin:0 auto}
+header{padding-top:24px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 4px;font-weight:700;text-wrap:balance}
+.sub{margin:0;color:var(--muted);font-size:.95rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:16px}
+.settings{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.row > *{min-width:0}
+label.lbl{font-size:.8rem;color:var(--muted);letter-spacing:.03em;text-transform:uppercase;font-weight:600;display:block;margin-bottom:4px}
+select,button,input{font-family:inherit;font-size:.95rem;color:var(--ink)}
+select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.field{flex:1 1 240px}
+.status{font-size:.88rem;border-radius:8px;padding:8px 10px;background:var(--accent-soft);color:var(--ink)}
+.status.warn{background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
+.toggles{display:flex;flex-wrap:wrap;gap:8px 18px}
+.toggles label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.95rem}
+.toggles input{width:18px;height:18px;accent-color:var(--accent)}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);padding:10px 0;margin-top:8px;border-bottom:1px solid var(--line)}
+.bar .row{gap:8px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:7px;line-height:1.2}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.stop{border-color:var(--warn);color:var(--warn)}
+.btn[disabled]{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:8px 12px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.rolebox{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}
+.prog{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--accent)}
+.cue{font-size:.9rem;font-weight:600;color:var(--accent);min-height:1.4em;margin-top:6px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:.9rem;cursor:pointer;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.7;margin-right:4px}
+.chip.site{border-style:dashed}
+
+.lesson h2{font-size:1.3rem;margin:0;line-height:1.25;text-wrap:balance}
+.lesson .vi-title{color:var(--muted);margin:2px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.tag{font-size:.78rem;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--muted)}
+.words{margin-top:12px;display:grid;gap:8px}
+.words h3{font-size:.8rem;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:600}
+.pill{display:inline-block;font-size:.88rem;padding:1px 8px;border-radius:6px;margin:0 6px 6px 0}
+.pill.mine{border:1px solid var(--accent);color:var(--ink)}
+.pill.new{background:var(--new);color:var(--new-ink)}
+.pill .ipa{opacity:.8;margin-left:4px}
+
+.lines{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.line{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.line.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.line.mineturn{border-color:var(--b);box-shadow:0 0 0 2px var(--b-soft)}
+.spk{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9rem;background:var(--accent-soft);color:var(--accent)}
+.line[data-spk="B"] .spk{background:var(--b-soft);color:var(--b)}
+.line[data-spk="N"] .spk{background:var(--line);color:var(--muted);font-size:.8rem}
+.en{font-size:1.1rem;line-height:1.5;cursor:default}
+.en.blur{filter:blur(7px);cursor:pointer;user-select:none}
+.vi{color:var(--muted);font-size:.95rem;margin-top:2px}
+.scene{font-size:.8rem;color:var(--muted);margin:0 0 2px;font-style:italic}
+.mine-w{border-bottom:2px solid var(--accent);padding-bottom:0}
+mark.new{background:var(--new);color:var(--new-ink);border-radius:3px;padding:0 3px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mini{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:4px 9px;font-size:.82rem;cursor:pointer;font-weight:600;display:inline-flex;gap:5px;align-items:center}
+.mini:hover{border-color:var(--accent)}
+svg.i{width:14px;height:14px;fill:currentColor;flex:none}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:600}
+details ol{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media (max-width:480px){.en{font-size:1.05rem} h1{font-size:1.4rem}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Shadowing Basic C</h1>
+  <p class="sub">Hội thoại và độc thoại song ngữ, dùng từ trong sổ của anh. Nghe, nhại lại, đóng vai.</p>
+  <p class="sub" style="margin-top:6px"><a href="./index.html" style="color:var(--accent);font-weight:600">Trang chủ</a> · <a href="./game.html" style="color:var(--accent);font-weight:600">Chơi game học từ mới và ngữ pháp</a></p>
+</header>
+
+<section class="card settings" aria-label="Cài đặt giọng đọc">
+  <div class="row">
+    <div class="field">
+      <label class="lbl" for="voice">Giọng đọc</label>
+      <select id="voice"></select>
+    </div>
+    <div class="field">
+      <label class="lbl" for="rate">Tốc độ: <span id="rateVal">0.80</span></label>
+      <input id="rate" type="range" min="0.5" max="1.1" step="0.05" value="0.8">
+    </div>
+  </div>
+  <div id="status" class="status" role="status">Đang tìm giọng đọc trên thiết bị...</div>
+  <div class="toggles">
+    <label><input id="showVI" type="checkbox" checked> Hiện tiếng Việt</label>
+    <label><input id="hideEN" type="checkbox"> Che tiếng Anh (chạm vào câu để xem)</label>
+  </div>
+</section>
+
+<div class="bar" id="bar">
+  <div class="row">
+    <button class="btn primary" id="btnListen" type="button"><svg class="i" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>Nghe cả bài</button>
+    <button class="btn" id="btnShadow" type="button"><svg class="i" viewBox="0 0 16 16"><path d="M2 8a6 6 0 1 1 6 6v-2a4 4 0 1 0-4-4h2L3 11 0 8z"/></svg>Shadowing</button>
+    <button class="btn" id="btnRole" type="button">Đóng vai</button>
+    <button class="btn stop" id="btnStop" type="button" disabled><svg class="i" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></svg>Dừng</button>
+    <button class="btn" id="btnSkip" type="button" hidden>Xong, câu tiếp</button>
+  </div>
+  <div class="row" id="roleRow" style="margin-top:8px" hidden>
+    <div class="rolebox">Anh đóng vai:
+      <div class="seg" id="roleSeg"><button type="button" data-r="A" aria-pressed="true">A</button><button type="button" data-r="B" aria-pressed="false">B</button></div>
+      <span id="roleName"></span>
+    </div>
+  </div>
+  <div class="cue" id="cue" aria-live="polite"></div>
+  <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+</div>
+
+<nav class="chips" id="chips" aria-label="Chọn bài"></nav>
+
+<section class="card lesson" id="lesson" aria-live="polite"></section>
+
+<details>
+  <summary>Cách học với trang này</summary>
+  <ol>
+    <li>Nghe cả bài một lần, xem bản dịch để hiểu ý.</li>
+    <li>Bấm Shadowing: nghe từng câu rồi nói lại ngay trong khoảng dừng, bắt chước nhịp và ngữ điệu.</li>
+    <li>Bấm Đóng vai: máy đọc vai còn lại, đến lượt anh thì anh tự nói.</li>
+    <li>Che tiếng Anh để thử nói theo trí nhớ, chạm vào câu để kiểm tra.</li>
+  </ol>
+</details>
+</div>
+
+<script>
+/* ===== Dữ liệu: {{từ trong sổ của anh}}  [[từ mới]] ===== */
+var LESSONS = [
+{ id:"d1", kind:"dialogue", title:"Coming home", vi:"Về nhà và chia việc nhà", lesson:"Lesson 3", topic:"Đời thường", roles:{A:"Người về nhà",B:"Người nấu cơm"},
+  newWords:[{w:"almost",ipa:"/ˈɔːlməʊst/",vi:"gần như, sắp"},{w:"while",ipa:"/waɪl/",vi:"trong lúc"}],
+  lines:[
+  ["A","Hi, I'm home! Have you cooked dinner yet?","Chào, tôi về rồi! Bạn đã nấu cơm chưa?"],
+  ["B","Not yet. I've just done the {{laundry}}, and I haven't started cooking.","Chưa. Tôi vừa giặt đồ xong và chưa bắt đầu nấu."],
+  ["A","No problem. I'll {{lay the table}} [[while]] you cook.","Không sao. Tôi sẽ bày bàn ăn trong lúc bạn nấu."],
+  ["B","Thanks. Could you also {{take out the rubbish}}? The {{dustbin}} is full.","Cảm ơn. Bạn đổ rác giúp tôi luôn được không? Thùng rác đầy rồi."],
+  ["A","Sure. Have you {{swept}} the floor today?","Được. Hôm nay bạn đã quét sàn chưa?"],
+  ["B","Yes, I've already {{swept}} the floor and {{wiped}} the table.","Rồi, tôi đã quét sàn và lau bàn rồi."],
+  ["A","Great! After dinner, I'll {{do the washing-up}}.","Tuyệt! Sau bữa tối tôi sẽ rửa bát."],
+  ["B","Thanks! Dinner is [[almost]] ready.","Cảm ơn! Cơm gần xong rồi."]
+  ]},
+{ id:"d2", kind:"dialogue", title:"At the supermarket", vi:"Đi siêu thị và thanh toán", lesson:"Lesson 4", topic:"Đời thường", roles:{A:"Khách hàng",B:"Nhân viên"},
+  newWords:[{w:"in case",ipa:"/ɪn ˈkeɪs/",vi:"phòng khi"},{w:"next to",ipa:"/ˈnekst tuː/",vi:"bên cạnh"}],
+  lines:[
+  ["A","Excuse me, which {{aisle}} are the {{dairy products}} in?","Xin lỗi, sản phẩm từ sữa ở lối đi nào?"],
+  ["B","They're in aisle five, [[next to]] the {{frozen foods}}.","Ở lối số năm, cạnh khu đồ đông lạnh."],
+  ["A","Thanks. Do you have fresh milk {{in stock}}?","Cảm ơn. Chỗ bạn còn sữa tươi không?"],
+  ["B","Yes, it's {{on sale}} today.","Còn, hôm nay đang giảm giá."],
+  ["A","Great. I'll take two. Where's the {{checkout}}?","Tuyệt. Tôi lấy hai hộp. Quầy thanh toán ở đâu?"],
+  ["B","Over there. You'll have to wait in the {{queue}}. It's quite busy.","Ở đằng kia. Bạn phải xếp hàng chờ, đang khá đông."],
+  ["B","(At the checkout) Hello! Would you like a {{shopping bag}}?","(Ở quầy thanh toán) Xin chào! Bạn có cần túi mua sắm không?"],
+  ["A","Yes, please. I'll {{pay by credit card}}.","Có, cảm ơn. Tôi trả bằng thẻ tín dụng."],
+  ["B","Here's your card. Would you like a {{receipt}}?","Thẻ của bạn đây. Bạn có cần hóa đơn không?"],
+  ["A","Yes, please, [[in case]] I need to {{take something back}}.","Có ạ, phòng khi tôi cần trả lại món nào đó."]
+  ]},
+{ id:"d3", kind:"dialogue", title:"Changing a shirt", vi:"Đổi áo ở cửa hàng", lesson:"Lesson 4–5", topic:"Đời thường", roles:{A:"Khách hàng",B:"Nhân viên"},
+  newWords:[{w:"fit",ipa:"/fɪt/",vi:"vừa (kích cỡ)"},{w:"within",ipa:"/wɪˈðɪn/",vi:"trong vòng"}],
+  lines:[
+  ["A","Hi. I bought this shirt yesterday, but it's too small.","Chào. Hôm qua tôi mua cái áo này nhưng nó nhỏ quá."],
+  ["B","I'm sorry to hear that. Would you like to {{exchange}} it for a bigger size?","Tiếc quá. Bạn có muốn đổi sang cỡ lớn hơn không?"],
+  ["A","Yes, please. Can I {{try on}} a larger one?","Vâng. Tôi mặc thử cỡ lớn hơn được không?"],
+  ["B","Of course. The {{changing room}} is over there.","Dĩ nhiên. Phòng thay đồ ở đằng kia."],
+  ["A","(A few minutes later) This one [[fits]] perfectly.","(Vài phút sau) Cái này vừa vặn."],
+  ["B","Lovely. Do you have your {{receipt}}?","Tốt quá. Bạn có hóa đơn không?"],
+  ["A","Yes, here it is. Is the new size more expensive?","Có, đây ạ. Cỡ mới có đắt hơn không?"],
+  ["B","No, it's the same price. If you don't like it, you can {{ask for a refund}} [[within]] fourteen days.","Không, cùng giá. Nếu bạn không thích, bạn có thể xin hoàn tiền trong vòng mười bốn ngày."],
+  ["A","That's good to know. Thank you for your help!","Biết vậy thì tốt. Cảm ơn bạn đã giúp!"]
+  ]},
+{ id:"d4", kind:"dialogue", title:"My weekend away", vi:"Kể về chuyến đi cuối tuần", lesson:"Lesson 4–5", topic:"Đời thường", roles:{A:"Người hỏi",B:"Người đi chơi"},
+  newWords:[{w:"cool",ipa:"/kuːl/",vi:"mát mẻ"},{w:"lake",ipa:"/leɪk/",vi:"cái hồ"}],
+  lines:[
+  ["A","How was your weekend? Did you go anywhere?","Cuối tuần của bạn thế nào? Bạn có đi đâu không?"],
+  ["B","Yes, we had a {{weekend away}} in Da Lat. Have you ever been there?","Có, chúng tôi đi chơi xa cuối tuần ở Đà Lạt. Bạn từng đến đó chưa?"],
+  ["A","No, I've never {{been to}} Da Lat. What was it like?","Chưa, tôi chưa từng đến Đà Lạt. Ở đó thế nào?"],
+  ["B","It was {{relaxing}}. The weather was [[cool]] and the views were {{stunning}}.","Rất thư giãn. Thời tiết mát mẻ và phong cảnh tuyệt đẹp."],
+  ["A","Sounds great! Did you cook, or did you {{order}} {{takeaway}}?","Nghe tuyệt! Bạn tự nấu hay gọi đồ ăn mang về?"],
+  ["B","We {{ordered}} takeaway on Saturday, but we cooked on Sunday.","Thứ Bảy chúng tôi gọi đồ ăn mang về, còn Chủ nhật thì tự nấu."],
+  ["A","What did you do on Sunday?","Chủ nhật bạn đã làm gì?"],
+  ["B","We {{walked}} around the [[lake]] and took lots of photos. I've already {{posted}} some online.","Chúng tôi đi dạo quanh hồ và chụp rất nhiều ảnh. Tôi đã đăng vài tấm lên mạng rồi."],
+  ["A","Show me! I'm {{interested}} in seeing them.","Cho tôi xem với! Tôi rất muốn xem."]
+  ]},
+{ id:"d5", kind:"dialogue", title:"The best city", vi:"Nói về thành phố đẹp nhất", lesson:"Lesson 8", topic:"Đời thường", roles:{A:"Người hỏi",B:"Người đã đi"},
+  newWords:[{w:"lantern",ipa:"/ˈlæntən/",vi:"đèn lồng"},{w:"colourful",ipa:"/ˈkʌləfl/",vi:"nhiều màu sắc"}],
+  lines:[
+  ["A","What's the most beautiful city you've ever been to?","Thành phố đẹp nhất bạn từng đến là thành phố nào?"],
+  ["B","Hoi An. It's smaller and {{quieter}} than Ha Noi, and the old town is really {{historic}}.","Hội An. Nhỏ hơn và yên tĩnh hơn Hà Nội, và phố cổ rất có tính lịch sử."],
+  ["A","Is it {{crowded}}?","Ở đó có đông đúc không?"],
+  ["B","In the evening, yes. But it's safer and cleaner than most big cities.","Buổi tối thì có. Nhưng nó an toàn hơn và sạch hơn hầu hết các thành phố lớn."],
+  ["A","What can you see there?","Ở đó có thể thấy gì?"],
+  ["B","There's an old {{bridge}}, a few {{temples}} and a {{canal}} with [[colourful]] [[lanterns]].","Có một cây cầu cổ, vài ngôi đền và một con kênh với những chiếc đèn lồng nhiều màu."],
+  ["A","That sounds {{stunning}}! Is it more expensive than Da Nang?","Nghe tuyệt đẹp! Ở đó có đắt hơn Đà Nẵng không?"],
+  ["B","Not really. It isn't as expensive as Da Nang.","Không hẳn. Nó không đắt bằng Đà Nẵng."]
+  ]},
+{ id:"d6", kind:"dialogue", title:"Sleep and screens", vi:"Nói chuyện về sức khỏe", lesson:"Lesson 9", topic:"Đời thường", roles:{A:"Người bạn",B:"Người mệt mỏi"},
+  newWords:[{w:"health",ipa:"/helθ/",vi:"sức khỏe"},{w:"screen time",ipa:"/ˈskriːn taɪm/",vi:"thời gian nhìn màn hình"}],
+  lines:[
+  ["A","You look tired. Are you sleeping {{enough}}?","Trông bạn mệt. Bạn có ngủ đủ không?"],
+  ["B","Not really. I work {{too many}} hours, and I {{browse social media}} {{too much}} before bed.","Không hẳn. Tôi làm việc quá nhiều giờ và lướt mạng xã hội quá nhiều trước khi ngủ."],
+  ["A","That's not good for your [[health]]. You should {{limit}} your [[screen time]] and {{avoid}} coffee after four o'clock.","Vậy không tốt cho sức khỏe. Bạn nên hạn chế thời gian nhìn màn hình và tránh cà phê sau bốn giờ chiều."],
+  ["B","I know. I drink too much coffee.","Tôi biết. Tôi uống quá nhiều cà phê."],
+  ["A","Try to {{stay hydrated}}. How much water do you drink a day?","Hãy cố giữ đủ nước. Mỗi ngày bạn uống bao nhiêu nước?"],
+  ["B","Only a little. Maybe one or two glasses.","Chỉ một ít thôi. Có lẽ một hai ly."],
+  ["A","That's not {{enough}}. Do some {{exercise}} too, even a short walk.","Vậy chưa đủ. Hãy tập thể dục nữa, đi bộ ngắn cũng được."],
+  ["B","You're right. I'll {{take a break}} every hour and walk around.","Bạn nói đúng. Tôi sẽ nghỉ giải lao mỗi giờ và đi lại một chút."]
+  ]},
+{ id:"d7", kind:"dialogue", title:"Work and life", vi:"Cân bằng công việc và cuộc sống", lesson:"Lesson 7", topic:"Đời thường", roles:{A:"Người hỏi",B:"Người làm từ xa"},
+  newWords:[{w:"social",ipa:"/ˈsəʊʃl/",vi:"giao tiếp, xã hội"},{w:"than ever",ipa:"/ðæn ˈevə/",vi:"hơn bao giờ hết"}],
+  lines:[
+  ["A","How's your new job? Do you {{work remotely}}?","Công việc mới của bạn thế nào? Bạn có làm việc từ xa không?"],
+  ["B","Two days a week. It's more {{relaxing}} than going to the office, but it's less [[social]].","Hai ngày một tuần. Thoải mái hơn đi văn phòng nhưng ít giao tiếp hơn."],
+  ["A","Is it hard to {{balance}} work and family?","Cân bằng công việc và gia đình có khó không?"],
+  ["B","Sometimes. I'm trying to {{manage}} my time better. I {{spend}} less time {{on}} my phone now.","Đôi khi. Tôi đang cố quản lý thời gian tốt hơn. Giờ tôi dành ít thời gian cho điện thoại hơn."],
+  ["A","That's a big {{change}}!","Thay đổi lớn đấy!"],
+  ["B","Yes. I also {{take a break}} every two hours. How about you? Are you as busy as before?","Vâng. Tôi cũng nghỉ giải lao mỗi hai giờ. Còn bạn? Bạn có bận như trước không?"],
+  ["A","I'm busier [[than ever]]! But my job is {{interesting}}, so I'm not {{bored}}.","Tôi bận hơn bao giờ hết! Nhưng công việc thú vị nên tôi không thấy chán."],
+  ["B","That's the most important thing.","Đó là điều quan trọng nhất."]
+  ]},
+{ id:"d8", kind:"dialogue", title:"Habits and lifestyle", vi:"Nói về thói quen và lối sống", lesson:"Lesson 9–10", topic:"Đời thường", roles:{A:"Người hỏi",B:"Người trả lời"},
+  newWords:[{w:"on sale",ipa:"/ɒn seɪl/",vi:"đang giảm giá"},{w:"share",ipa:"/ʃeə/",vi:"chia nhau"}],
+  lines:[
+  ["A","Do you think you spend {{too much}} money on things you don't need?","Bạn có nghĩ mình tiêu quá nhiều tiền cho những thứ không cần không?"],
+  ["B","I think I do. I often buy things online when they are [[on sale]], but I don't use them. In the future, I will only buy what I need.","Tôi nghĩ là có. Tôi hay mua đồ trên mạng khi đang giảm giá nhưng không dùng đến. Trong tương lai, tôi sẽ chỉ mua những thứ tôi cần."],
+  ["A","Do you think you read {{enough}}?","Bạn có nghĩ mình đọc đủ không?"],
+  ["B","I don't think so. I'm busy at work, and at night I usually watch videos on my phone. I want to read for fifteen minutes every day.","Tôi nghĩ là chưa. Tôi bận việc, và buổi tối tôi thường xem video trên điện thoại. Tôi muốn đọc mười lăm phút mỗi ngày."],
+  ["A","Do you spend {{too many}} hours working or studying?","Bạn có dành quá nhiều giờ để làm việc hoặc học không?"],
+  ["B","Yes, I work about ten hours a day, so I feel tired in the evening. I want to go home earlier and spend more time with my family.","Có, tôi làm khoảng mười tiếng một ngày nên buổi tối tôi thấy mệt. Tôi muốn về nhà sớm hơn và dành nhiều thời gian hơn cho gia đình."],
+  ["A","Do you have {{too many}} clothes?","Bạn có quá nhiều quần áo không?"],
+  ["B","No, I only have {{a few}} shirts and trousers, and I wear them every week.","Không, tôi chỉ có vài cái áo và quần, và tuần nào tôi cũng mặc chúng."],
+  ["A","Do you do {{too much}} housework?","Bạn có làm quá nhiều việc nhà không?"],
+  ["B","No, I do {{a little}}, like washing the dishes and taking the rubbish out. My family and I [[share]] the housework.","Không, tôi làm một ít, như rửa bát và đem rác đi đổ. Gia đình tôi chia nhau việc nhà."],
+  ["A","Do you get {{too much}} homework?","Bạn có quá nhiều bài tập về nhà không?"],
+  ["B","Sometimes. I have {{a lot of}} English homework, and I also have to work, so I don't have {{enough}} time to do everything.","Thỉnh thoảng. Tôi có rất nhiều bài tập tiếng Anh, và tôi cũng phải đi làm nên không có đủ thời gian để làm mọi thứ."]
+  ]},
+{ id:"s1", kind:"dialogue", site:true, title:"Site inspection", vi:"Kiểm tra tại công trường", lesson:"Công trường", topic:"Công trường", roles:{A:"Người kiểm tra",B:"Nhà thầu"},
+  newWords:[{w:"inspection",ipa:"/ɪnˈspekʃn/",vi:"việc kiểm tra"},{w:"crack",ipa:"/kræk/",vi:"vết nứt"},{w:"deadline",ipa:"/ˈdedlaɪn/",vi:"hạn chót"}],
+  lines:[
+  ["A","Good morning. I'm here for the [[inspection]] of the third floor.","Chào buổi sáng. Tôi đến để kiểm tra tầng ba."],
+  ["B","Good morning. Please come in. We've just finished {{painting}} the walls.","Chào buổi sáng. Mời vào. Chúng tôi vừa sơn xong tường."],
+  ["A","I've found a [[crack]] near the window. Have you {{repaired}} it yet?","Tôi thấy một vết nứt gần cửa sổ. Các bạn đã sửa chưa?"],
+  ["B","Not yet. We'll {{fix}} it today and {{repaint}} the wall tomorrow.","Chưa. Chúng tôi sẽ sửa hôm nay và sơn lại tường vào ngày mai."],
+  ["A","Please {{send}} me the photos by four o'clock.","Vui lòng gửi ảnh cho tôi trước bốn giờ chiều."],
+  ["B","No problem. Is the [[deadline]] still Friday?","Không vấn đề. Hạn chót vẫn là thứ Sáu chứ?"],
+  ["A","Yes. And please keep the area {{clean}} and safe.","Đúng. Và nhớ giữ khu vực sạch sẽ và an toàn."],
+  ["B","Sure. I'll make sure of it.","Chắc chắn rồi. Tôi sẽ đảm bảo việc đó."]
+  ]},
+{ id:"d9", kind:"dialogue", title:"Can you lend me some money?", vi:"Mượn tiền và hứa trả lại", lesson:"Lesson 11, 13", topic:"Đời thường", roles:{"A": "Người mượn", "B": "Người cho mượn"},
+  newWords:[{w:"short of cash",ipa:"/ˌʃɔːt əv ˈkæʃ/",vi:"thiếu tiền"},{w:"payday",ipa:"/ˈpeɪdeɪ/",vi:"ngày lĩnh lương"}],
+  lines:[
+  ["A", "Hi, Tom. Can you {{lend}} me £20? I'm [[short of cash]] this week.", "Chào Tom. Bạn cho mình mượn 20 bảng được không? Tuần này mình thiếu tiền."],
+  ["B", "Sure. Here you are. When will you {{pay me back}}?", "Được. Đây nhé. Khi nào bạn trả lại mình?"],
+  ["A", "I'll pay you back on [[payday]], next Friday. I promise.", "Mình sẽ trả lại vào ngày lĩnh lương, thứ Sáu tuần sau. Mình hứa."],
+  ["B", "OK, no problem. I won't forget, but please don't forget either!", "Được, không sao. Mình sẽ không quên đâu, nhưng bạn cũng đừng quên nhé!"],
+  ["A", "I won't. Shall I call you when I get the money?", "Mình sẽ không quên. Khi nhận được tiền mình gọi bạn nhé?"],
+  ["B", "Good idea. And could you {{give back}} my umbrella too? You {{borrowed}} it last week.", "Hay đấy. Bạn trả lại mình cái ô luôn nhé? Tuần trước bạn mượn nó mà."],
+  ["A", "Oh, sorry! I'll {{give it back}} tomorrow.", "Ồ, xin lỗi! Mai mình sẽ trả lại."],
+  ["B", "Thanks. See you then!", "Cảm ơn. Hẹn gặp bạn lúc đó!"]
+  ]},
+{ id:"d10", kind:"dialogue", title:"Weekend plans", vi:"Rủ nhau và đáp lại gợi ý", lesson:"Lesson 10, 13", topic:"Đời thường", roles:{"A": "Người rủ", "B": "Người trả lời"},
+  newWords:[{w:"forecast",ipa:"/ˈfɔːkɑːst/",vi:"dự báo (thời tiết)"},{w:"barbecue",ipa:"/ˈbɑːbɪkjuː/",vi:"tiệc nướng ngoài trời"}],
+  lines:[
+  ["A", "What are you doing this weekend? Shall we do something together?", "Cuối tuần này bạn làm gì? Mình cùng đi đâu đó nhé?"],
+  ["B", "Good idea! What about going to the beach?", "Hay đấy! Đi biển thì sao?"],
+  ["A", "Let's not. The weather [[forecast]] says it will rain on Saturday.", "Thôi đừng. Dự báo thời tiết nói thứ Bảy sẽ mưa."],
+  ["B", "Oh no. Why don't we have a [[barbecue]] at my place on Sunday?", "Ôi không. Sao mình không tổ chức tiệc nướng ở nhà mình vào Chủ nhật nhỉ?"],
+  ["A", "That sounds great! I'll bring some drinks.", "Nghe hay đấy! Mình sẽ mang đồ uống."],
+  ["B", "Perfect. Shall I invite Anna and Mark too?", "Tuyệt. Mình mời cả Anna và Mark nhé?"],
+  ["A", "Sure. I think they'll come.", "Được. Mình nghĩ họ sẽ đến."],
+  ["B", "I'll call them tonight and let you know.", "Tối nay mình sẽ gọi họ rồi báo bạn."]
+  ]},
+{ id:"d11", kind:"dialogue", site:true, title:"Concrete delivery tomorrow", vi:"Xác nhận giao bê tông và giờ đổ", lesson:"Lesson 13", topic:"Công trường", roles:{"A": "Kỹ sư chủ đầu tư", "B": "Nhà thầu"},
+  newWords:[{w:"concrete",ipa:"/ˈkɒŋkriːt/",vi:"bê tông"},{w:"delivery",ipa:"/dɪˈlɪvəri/",vi:"việc giao hàng"}],
+  lines:[
+  ["A", "Shall we confirm the [[concrete]] [[delivery]] for tomorrow?", "Mình xác nhận việc giao bê tông cho ngày mai nhé?"],
+  ["B", "Yes. The first truck will arrive at seven. What time shall we start?", "Vâng. Chiếc xe đầu tiên sẽ đến lúc bảy giờ. Mình bắt đầu lúc mấy giờ?"],
+  ["A", "How about 7:30? I'll check the steel bars before you start.", "7 giờ 30 thì sao? Tôi sẽ kiểm tra cốt thép trước khi các anh bắt đầu."],
+  ["B", "Perfect. I'll make sure the workers wear helmets and safety shoes.", "Tuyệt. Tôi sẽ đảm bảo công nhân đội mũ bảo hộ và mang giày bảo hộ."],
+  ["A", "Good. If the truck is late, please call me.", "Tốt. Nếu xe đến trễ, anh nhớ gọi cho tôi."],
+  ["B", "Of course. If I can't answer, I'll {{call you back}} in five minutes.", "Tất nhiên. Nếu tôi chưa nghe máy được, tôi sẽ gọi lại cho anh sau năm phút."],
+  ["A", "Thanks. Let me know if you have any problems.", "Cảm ơn. Có vấn đề gì thì báo tôi nhé."],
+  ["B", "I will. I won't leave the site until we finish.", "Vâng. Tôi sẽ không rời công trường cho đến khi làm xong."]
+  ]},
+{ id:"d12", kind:"dialogue", title:"Think positive", vi:"Động viên trước buổi phỏng vấn", lesson:"Lesson 11", topic:"Đời thường", roles:{"A": "Người lo lắng", "B": "Người lạc quan"},
+  newWords:[{w:"confident",ipa:"/ˈkɒnfɪdənt/",vi:"tự tin"},{w:"fingers crossed",ipa:"/ˌfɪŋɡəz ˈkrɒst/",vi:"chúc may mắn (bắt chéo ngón tay)"}],
+  lines:[
+  ["A", "I have an interview tomorrow. I'm really nervous. I don't think I'll get the job.", "Ngày mai mình có buổi phỏng vấn. Mình rất lo. Mình không nghĩ mình sẽ được nhận."],
+  ["B", "Don't say that! I think you'll do very well. You're {{qualified}} and you speak English well.", "Đừng nói vậy! Mình nghĩ bạn sẽ làm tốt. Bạn đủ trình độ và nói tiếng Anh giỏi mà."],
+  ["A", "Do you really think so?", "Bạn thật sự nghĩ vậy sao?"],
+  ["B", "Yes, I'm sure you'll be fine. You'll feel more [[confident]] after the first five minutes.", "Ừ, mình chắc bạn sẽ ổn. Bạn sẽ tự tin hơn sau năm phút đầu."],
+  ["A", "I hope so. What if I {{miss}} the bus tomorrow morning?", "Mình hy vọng vậy. Nếu sáng mai mình lỡ xe buýt thì sao?"],
+  ["B", "You won't. Just {{leave}} home early. And I'll call you in the morning to check.", "Bạn sẽ không lỡ đâu. Cứ rời nhà sớm. Sáng mai mình sẽ gọi để kiểm tra."],
+  ["A", "Thanks. You always make me feel better.", "Cảm ơn bạn. Bạn luôn làm mình thấy khá hơn."],
+  ["B", "Good luck! [[Fingers crossed]]!", "Chúc may mắn! Mình sẽ bắt chéo ngón tay cầu may cho bạn!"]
+  ]},
+{ id:"m1", kind:"story", title:"My favourite photo", vi:"Độc thoại: mô tả một bức ảnh", lesson:"Lesson 1, 5", topic:"Mô tả",
+  newWords:[{w:"sandcastle",ipa:"/ˈsændkɑːsl/",vi:"lâu đài cát"},{w:"boat",ipa:"/bəʊt/",vi:"chiếc thuyền"},{w:"smile",ipa:"/smaɪl/",vi:"mỉm cười"}],
+  lines:[
+  ["N","This is my favourite photo. I took it last summer at the beach.","Đây là tấm ảnh tôi thích nhất. Tôi chụp nó mùa hè năm ngoái ở bãi biển."],
+  ["N","In the middle, my nephew is building a [[sandcastle]].","Ở giữa, cháu trai tôi đang xây một lâu đài cát."],
+  ["N","He looks {{excited}} because he has never made one before.","Cháu trông rất hào hứng vì chưa từng làm cái nào trước đây."],
+  ["N","Next to him, my sister is {{wearing}} a big hat and reading a book.","Bên cạnh cháu, chị tôi đang đội một chiếc mũ lớn và đọc sách."],
+  ["N","There isn't {{anybody}} else near them, so it feels {{relaxing}}.","Gần đó không có ai khác nên cảm giác rất thư thái."],
+  ["N","In the background, you can see the sea and a few [[boats]].","Ở phía sau, bạn có thể thấy biển và vài chiếc thuyền."],
+  ["N","I love this photo because it's simple, but it always makes me [[smile]].","Tôi thích tấm ảnh này vì nó đơn giản nhưng luôn làm tôi mỉm cười."]
+  ]},
+{ id:"m3", kind:"story", title:"My neighbour", vi:"Độc thoại: mô tả một người", lesson:"Lesson 1, 5, 8", topic:"Mô tả người",
+  newWords:[{w:"cap",ipa:"/kæp/",vi:"mũ lưỡi trai"},{w:"friendly",ipa:"/ˈfrendli/",vi:"thân thiện"},{w:"helpful",ipa:"/ˈhelpfl/",vi:"hay giúp đỡ"}],
+  lines:[
+  ["N","I'd like to describe my neighbour, Mr Hung.","Tôi muốn mô tả người hàng xóm của tôi, ông Hùng."],
+  ["N","He's about sixty, tall and slim, with short grey hair.","Ông khoảng sáu mươi tuổi, cao và gầy thon, tóc ngắn màu bạc."],
+  ["N","He's always {{wearing}} a blue shirt and a white [[cap]].","Ông luôn mặc áo sơ mi xanh và đội mũ lưỡi trai trắng."],
+  ["N","He's very {{funny}}, and he often makes me laugh.","Ông rất hài hước và thường làm tôi bật cười."],
+  ["N","Every morning, he {{waters}} the plants and {{feeds}} his dog.","Mỗi sáng ông tưới cây và cho chó ăn."],
+  ["N","He's [[friendly]] and [[helpful]]. If I need something, he's the first person I ask.","Ông thân thiện và hay giúp đỡ. Khi tôi cần gì đó, ông là người đầu tiên tôi nhờ."],
+  ["N","I think he's the nicest person in our street.","Tôi nghĩ ông là người tốt bụng nhất trong khu phố của chúng tôi."]
+  ]},
+{ id:"m4", kind:"story", title:"My favourite café", vi:"Độc thoại: mô tả một nơi chốn", lesson:"Lesson 3, 8", topic:"Mô tả nơi chốn",
+  newWords:[{w:"river",ipa:"/ˈrɪvə/",vi:"con sông"},{w:"cosy",ipa:"/ˈkəʊzi/",vi:"ấm cúng"},{w:"full of",ipa:"/fʊl əv/",vi:"đầy, chứa nhiều"}],
+  lines:[
+  ["N","My favourite place is a small café next to the [[river]].","Nơi tôi thích nhất là một quán cà phê nhỏ cạnh con sông."],
+  ["N","It's {{quiet}} in the morning, but it gets {{crowded}} at weekends.","Buổi sáng quán yên tĩnh nhưng cuối tuần thì đông đúc."],
+  ["N","The building is old, but the inside is {{modern}} and [[cosy]].","Tòa nhà cũ nhưng bên trong hiện đại và ấm cúng."],
+  ["N","There are two big windows, and a {{shelf}} [[full of]] books next to the {{counter}}.","Có hai cửa sổ lớn và một giá đầy sách cạnh quầy."],
+  ["N","From the window, you can see the old {{bridge}} and the river.","Từ cửa sổ, bạn có thể thấy cây cầu cũ và dòng sông."],
+  ["N","I usually go there on Sunday morning and {{order}} a coffee.","Tôi thường đến đó vào sáng Chủ nhật và gọi một ly cà phê."],
+  ["N","It's the most {{relaxing}} place I've ever been to.","Đó là nơi thư giãn nhất tôi từng đến."]
+  ]},
+{ id:"m5", kind:"story", title:"My old backpack", vi:"Độc thoại: mô tả một đồ vật", lesson:"Lesson 2, 4", topic:"Mô tả đồ vật",
+  newWords:[{w:"backpack",ipa:"/ˈbækpæk/",vi:"ba lô"},{w:"pocket",ipa:"/ˈpɒkɪt/",vi:"túi (áo, ba lô)"},{w:"zip",ipa:"/zɪp/",vi:"khóa kéo"}],
+  lines:[
+  ["N","I'd like to talk about my old [[backpack]].","Tôi muốn nói về chiếc ba lô cũ của tôi."],
+  ["N","It's {{something}} which I use every day.","Đó là thứ tôi dùng mỗi ngày."],
+  ["N","It's dark blue, and it has three [[pockets]] and a strong [[zip]].","Nó màu xanh đậm, có ba túi và một khóa kéo chắc chắn."],
+  ["N","In the big pocket, I keep my laptop, my notebook and my {{wallet}}.","Trong túi lớn, tôi để máy tính xách tay, sổ tay và ví."],
+  ["N","It's a bit heavy, but it's very comfortable.","Hơi nặng nhưng rất thoải mái."],
+  ["N","I {{bought}} it five years ago, and I've never {{lost}} it.","Tôi mua nó cách đây năm năm và chưa từng làm mất nó."],
+  ["N","It looks old now, but I'd never {{sell}} it. It has been with me on every trip.","Giờ nó trông cũ rồi nhưng tôi sẽ không bao giờ bán nó. Nó đã đi cùng tôi trong mọi chuyến đi."]
+  ]},
+{ id:"m2", kind:"story", title:"A late morning", vi:"Độc thoại: kể một câu chuyện", lesson:"Lesson 4–5", topic:"Kể chuyện",
+  newWords:[{w:"alarm",ipa:"/əˈlɑːm/",vi:"chuông báo thức"},{w:"in a hurry",ipa:"/ɪn ə ˈhʌri/",vi:"vội vã"},{w:"realise",ipa:"/ˈriːəlaɪz/",vi:"nhận ra"}],
+  lines:[
+  ["N","Last Monday, I woke up late because my [[alarm]] didn't ring.","Thứ Hai tuần trước, tôi dậy trễ vì chuông báo thức không reo."],
+  ["N","I {{put on}} my jacket [[in a hurry]] and rushed out of the house.","Tôi vội mặc áo khoác và lao ra khỏi nhà."],
+  ["N","While I was waiting for a taxi, I [[realised]] that I had left my wallet at home.","Trong lúc đợi taxi, tôi nhận ra mình để quên ví ở nhà."],
+  ["N","I ran back, {{found}} it on the table and called another taxi.","Tôi chạy về, tìm thấy ví trên bàn và gọi một chiếc taxi khác."],
+  ["N","The driver was very kind. He drove quickly, but he stayed calm.","Bác tài rất tốt bụng. Bác lái nhanh nhưng vẫn bình tĩnh."],
+  ["N","I {{arrived}} at the office ten minutes late. Luckily, my boss was late too!","Tôi đến văn phòng trễ mười phút. May là sếp cũng đến trễ!"],
+  ["N","That day I learned one thing: {{set}} two alarms!","Hôm đó tôi học được một điều: hãy đặt hai chuông báo thức!"]
+  ]},
+{ id:"m6", kind:"story", title:"A promise I kept", vi:"Độc thoại: kể một câu chuyện", lesson:"Lesson 11, 13", topic:"Kể chuyện",
+  newWords:[{w:"short of cash",ipa:"/ˌʃɔːt əv ˈkæʃ/",vi:"thiếu tiền"},{w:"proud",ipa:"/praʊd/",vi:"tự hào"}],
+  lines:[
+  ["N", "Last year, my friend Linh {{lent}} me £200 because I was [[short of cash]].", "Năm ngoái, bạn tôi là Linh cho tôi mượn 200 bảng vì tôi thiếu tiền."],
+  ["N", "I promised to {{pay}} her back in two months.", "Tôi hứa sẽ trả lại cô ấy sau hai tháng."],
+  ["N", "Two months later, I was very busy, but I didn't {{forget}} my promise.", "Hai tháng sau tôi rất bận, nhưng tôi không quên lời hứa."],
+  ["N", "On payday, I went to her house and gave her the money back.", "Vào ngày lĩnh lương, tôi đến nhà cô ấy và trả lại tiền cho cô ấy."],
+  ["N", "She was surprised. She said that many people don't keep their promises.", "Cô ấy ngạc nhiên. Cô ấy nói nhiều người không giữ lời hứa."],
+  ["N", "Now, when I {{look back}} on that day, I feel [[proud]]. Keeping a promise is not always easy, but it is always worth it.", "Bây giờ khi nhìn lại ngày đó, tôi thấy tự hào. Giữ lời hứa không phải lúc nào cũng dễ, nhưng luôn đáng làm."]
+  ]}
+];
+
+/* ===== Tiện ích ===== */
+var $ = function(id){return document.getElementById(id)};
+var store = {
+  get:function(k,d){try{var v=localStorage.getItem('shadow.'+k);return v===null?d:v}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem('shadow.'+k,v)}catch(e){}}
+};
+function plain(t){return t.replace(/\{\{|\}\}|\[\[|\]\]/g,'')}
+function markup(t){
+  return t.replace(/\{\{(.+?)\}\}/g,'<span class="mine-w">$1</span>').replace(/\[\[(.+?)\]\]/g,'<mark class="new">$1</mark>');
+}
+function mineWords(l){
+  var seen={},out=[];
+  l.lines.forEach(function(x){
+    var m,re=/\{\{(.+?)\}\}/g;
+    while((m=re.exec(x[1]))){var w=m[1].toLowerCase(); if(!seen[w]){seen[w]=1;out.push(m[1])}}
+  });
+  return out;
+}
+var ICON_PLAY='<svg class="i" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+var ICON_SLOW='<svg class="i" viewBox="0 0 16 16"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm.8 3v4l3 1.8-.8 1.3L7.2 8.8V4z"/></svg>';
+var ICON_REP='<svg class="i" viewBox="0 0 16 16"><path d="M2 8a6 6 0 0 1 10.2-4.3L14 2v5H9l1.9-1.9A4 4 0 1 0 12 8h2a6 6 0 0 1-12 0z"/></svg>';
+
+/* ===== Giọng đọc ===== */
+var voices=[], voice=null;
+function score(v){
+  var s=0,n=(v.name||'').toLowerCase(),l=(v.lang||'').replace('_','-');
+  if(/^en-sg/i.test(l)) s+=100;
+  else if(/^en-gb/i.test(l)) s+=50;
+  else if(/^en/i.test(l)) s+=10;
+  else return -1;
+  if(/luna/.test(n)) s+=8;
+  if(/natural|online/.test(n)) s+=4;
+  if(/sonia|libby|hazel|susan|maisie|serena|kate|martha|female/.test(n)) s+=3;
+  return s;
+}
+function loadVoices(){
+  var all=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
+  voices=all.filter(function(v){return score(v)>=0}).sort(function(a,b){return score(b)-score(a)});
+  var sel=$('voice'); sel.innerHTML='';
+  voices.forEach(function(v,i){
+    var o=document.createElement('option'); o.value=v.name+'|'+v.lang; o.textContent=v.name+' ('+v.lang+')'; sel.appendChild(o);
+  });
+  var saved=store.get('voice','');
+  var idx=0;
+  if(saved){var k=voices.findIndex(function(v){return v.name+'|'+v.lang===saved}); if(k>=0) idx=k;}
+  voice=voices[idx]||null;
+  if(voice) sel.selectedIndex=idx;
+  updateStatus();
+}
+function updateStatus(){
+  var st=$('status'); st.className='status'; st.hidden=false;
+  if(!window.speechSynthesis){st.className='status warn';st.textContent='Trình duyệt này không hỗ trợ đọc giọng nói. Anh mở bằng Edge hoặc Chrome nhé.';return}
+  if(!voices.length){st.className='status warn';st.textContent='Chưa thấy giọng tiếng Anh nào trên thiết bị. Anh thử mở bằng Microsoft Edge trên Windows.';return}
+  var sg=voices.some(function(v){return /^en[-_]sg/i.test(v.lang)});
+  if(/^en[-_]sg/i.test(voice.lang)){st.textContent='Đang dùng giọng Singapore: '+voice.name+'.'}
+  else if(sg){st.textContent='Thiết bị có giọng Singapore, anh chọn trong danh sách giọng đọc. Đang dùng: '+voice.name+' ('+voice.lang+').'}
+  else{st.hidden=true}
+}
+$('voice').addEventListener('change',function(){
+  var v=voices[this.selectedIndex]; if(v){voice=v;store.set('voice',v.name+'|'+v.lang);updateStatus()}
+});
+if(window.speechSynthesis){
+  loadVoices();
+  speechSynthesis.onvoiceschanged=loadVoices;
+  setTimeout(loadVoices,800);
+}else{updateStatus()}
+
+/* ===== Phát âm và điều khiển ===== */
+var rate=parseFloat(store.get('rate','0.8'))||0.8;
+$('rate').value=rate; $('rateVal').textContent=rate.toFixed(2);
+$('rate').addEventListener('input',function(){rate=parseFloat(this.value);$('rateVal').textContent=rate.toFixed(2);store.set('rate',rate)});
+
+var runId=0, pending=[], skipFn=null, cur=null;
+function stopAll(){
+  runId++;
+  try{speechSynthesis.cancel()}catch(e){}
+  pending.forEach(function(p){clearTimeout(p.t);p.res()}); pending=[];
+  skipFn=null;
+  document.querySelectorAll('.line.active,.line.mineturn').forEach(function(e){e.classList.remove('active','mineturn')});
+  $('cue').textContent=''; $('progBar').style.transition='none'; $('progBar').style.width='0';
+  $('btnStop').disabled=true; $('btnSkip').hidden=true;
+}
+function sleep(ms){
+  return new Promise(function(res){var t=setTimeout(function(){skipFn=null;res()},ms); pending.push({t:t,res:res}); skipFn=function(){clearTimeout(t);skipFn=null;res()}});
+}
+function speak(text,r){
+  return new Promise(function(res){
+    if(!window.speechSynthesis){res(0);return}
+    var u=new SpeechSynthesisUtterance(text);
+    if(voice){u.voice=voice;u.lang=voice.lang}else{u.lang='en-GB'}
+    u.rate=r;
+    var t0=performance.now(),done=false,guard;
+    function fin(){if(done)return;done=true;clearTimeout(guard);res(performance.now()-t0)}
+    u.onend=fin;u.onerror=fin;
+    guard=setTimeout(fin,15000+text.length*250);
+    speechSynthesis.speak(u);
+  });
+}
+function bar(ms){
+  var b=$('progBar'); b.style.transition='none'; b.style.width='0';
+  void b.offsetWidth; b.style.transition='width '+ms+'ms linear'; b.style.width='100%';
+}
+function lineEl(i){return document.querySelector('.line[data-i="'+i+'"]')}
+function focusLine(i,cls){
+  document.querySelectorAll('.line.active,.line.mineturn').forEach(function(e){e.classList.remove('active','mineturn')});
+  var el=lineEl(i); if(!el)return;
+  el.classList.add(cls||'active');
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});
+}
+function reveal(i){var e=lineEl(i); if(e){var en=e.querySelector('.en'); en.classList.remove('blur')}}
+function wordsOf(t){return plain(t).split(/\s+/).length}
+
+async function runMode(mode){
+  stopAll();
+  var id=runId; $('btnStop').disabled=false;
+  var L=cur.lines, role=store.get('role','A');
+  for(var i=0;i<L.length;i++){
+    if(id!==runId)return;
+    var text=plain(L[i][1]);
+    var mineTurn = mode==='role' && L[i][0]===role;
+    if(mineTurn){
+      focusLine(i,'mineturn');
+      var ms=Math.max(2200,wordsOf(L[i][1])*620/rate+1200);
+      $('cue').textContent='Đến lượt anh nói câu này';
+      $('btnSkip').hidden=false; bar(ms);
+      await sleep(ms); if(id!==runId)return;
+      $('btnSkip').hidden=true; reveal(i);
+      continue;
+    }
+    focusLine(i,'active');
+    $('cue').textContent=mode==='shadow'?'Nghe':(mode==='role'?'Nghe vai còn lại':'Đang nghe');
+    var dur=await speak(text,rate); if(id!==runId)return;
+    if(mode==='shadow'){
+      var gap=Math.max(1400,dur*1.2+600);
+      $('cue').textContent='Nhại lại ngay'; bar(gap);
+      await sleep(gap); if(id!==runId)return;
+    }else{ await sleep(350); }
+  }
+  if(id===runId){stopAll(); $('cue').textContent='Hết bài'; setTimeout(function(){if(!runId||!$('btnStop').disabled)$('cue').textContent=''},2500)}
+}
+async function playOne(i,r,times){
+  stopAll(); var id=runId; $('btnStop').disabled=false;
+  for(var k=0;k<times;k++){
+    if(id!==runId)return;
+    focusLine(i,'active');
+    var dur=await speak(plain(cur.lines[i][1]),r); if(id!==runId)return;
+    if(times>1&&k<times-1){$('cue').textContent='Nhại lại';var g=Math.max(1200,dur*1.2+500);bar(g);await sleep(g)}
+  }
+  if(id===runId){stopAll()}
+}
+
+$('btnListen').addEventListener('click',function(){runMode('listen')});
+$('btnShadow').addEventListener('click',function(){runMode('shadow')});
+$('btnRole').addEventListener('click',function(){runMode('role')});
+$('btnStop').addEventListener('click',stopAll);
+$('btnSkip').addEventListener('click',function(){if(skipFn)skipFn()});
+$('roleSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return;
+  store.set('role',b.dataset.r); renderRole();
+});
+function renderRole(){
+  var r=store.get('role','A');
+  $('roleSeg').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.r===r?'true':'false')});
+  $('roleName').textContent=cur&&cur.roles?cur.roles[r]:'';
+}
+
+/* ===== Hiển thị bài ===== */
+function renderChips(){
+  var c=$('chips'); c.innerHTML='';
+  LESSONS.forEach(function(l,n){
+    var b=document.createElement('button'); b.type='button'; b.className='chip'+(l.site?' site':'');
+    b.innerHTML='<small>'+(n+1)+'</small>'+l.title;
+    b.setAttribute('aria-pressed',cur&&cur.id===l.id?'true':'false');
+    b.addEventListener('click',function(){select(l.id)});
+    c.appendChild(b);
+  });
+}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function render(){
+  var l=cur, box=$('lesson'), dlg=l.kind==='dialogue';
+  var mine=mineWords(l);
+  var h='<h2>'+esc(l.title)+'</h2><p class="vi-title">'+esc(l.vi)+'</p>';
+  h+='<div class="tags"><span class="tag">'+esc(l.lesson)+'</span><span class="tag">'+esc(l.topic)+'</span><span class="tag">'+l.lines.length+' câu</span></div>';
+  h+='<div class="words">';
+  if(mine.length){h+='<div><h3>Từ trong sổ của anh</h3>'+mine.map(function(w){return '<span class="pill mine">'+esc(w)+'</span>'}).join('')+'</div>'}
+  if(l.newWords&&l.newWords.length){h+='<div><h3>Từ mới</h3>'+l.newWords.map(function(w){return '<span class="pill new">'+esc(w.w)+'<span class="ipa">'+esc(w.ipa)+'</span> · '+esc(w.vi)+'</span>'}).join('')+'</div>'}
+  h+='</div><ol class="lines">';
+  l.lines.forEach(function(x,i){
+    var sp=x[0];
+    h+='<li class="line" data-i="'+i+'" data-spk="'+sp+'"><div class="spk">'+(sp==='N'?'Kể':sp)+'</div><div>';
+    h+='<div class="en">'+markup(esc(x[1]))+'</div><div class="vi">'+esc(x[2])+'</div>';
+    h+='<div class="acts"><button class="mini" data-a="play" type="button">'+ICON_PLAY+'Nghe</button><button class="mini" data-a="slow" type="button">'+ICON_SLOW+'Chậm</button><button class="mini" data-a="rep" type="button">'+ICON_REP+'Nhại 3 lần</button></div>';
+    h+='</div></li>';
+  });
+  h+='</ol>';
+  box.innerHTML=h;
+  $('btnRole').hidden=!dlg; $('roleRow').hidden=!dlg;
+  renderRole(); applyView();
+}
+function applyView(){
+  var showVI=$('showVI').checked, hide=$('hideEN').checked;
+  document.querySelectorAll('.line .vi').forEach(function(e){e.hidden=!showVI});
+  document.querySelectorAll('.line .en').forEach(function(e){e.classList.toggle('blur',hide)});
+}
+$('showVI').addEventListener('change',function(){store.set('showVI',this.checked?'1':'0');applyView()});
+$('hideEN').addEventListener('change',function(){store.set('hideEN',this.checked?'1':'0');applyView()});
+$('lesson').addEventListener('click',function(e){
+  var en=e.target.closest('.en'); if(en&&en.classList.contains('blur')){en.classList.remove('blur');return}
+  var b=e.target.closest('.mini'); if(!b)return;
+  var i=parseInt(b.closest('.line').dataset.i,10), a=b.dataset.a;
+  if(a==='play')playOne(i,rate,1); else if(a==='slow')playOne(i,Math.max(0.5,rate*0.7),1); else playOne(i,rate,3);
+});
+function select(id){
+  stopAll();
+  cur=LESSONS.filter(function(l){return l.id===id})[0]||LESSONS[0];
+  store.set('lesson',cur.id); renderChips(); render();
+}
+$('showVI').checked=store.get('showVI','1')==='1';
+$('hideEN').checked=store.get('hideEN','0')==='1';
+select(store.get('lesson','d1'));
+window.addEventListener('pagehide',stopAll);
+</script>
+
+</body>
+</html>
